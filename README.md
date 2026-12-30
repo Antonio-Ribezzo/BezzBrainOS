@@ -2,22 +2,24 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.15.0 — Shared Context & Token Optimization.
+**Current release:** v0.16.0 — Terminal Edition.
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
 ## Start on Windows
 
-Requirements: Python 3.12+, existing OpenCode installation with supported ChatGPT subscription sign-in. No additional Python package, Unsloth, Ollama or BezzBrainOS HTTP server required.
+Requirements: Python 3.12+, existing OpenCode installation with supported ChatGPT subscription sign-in. No additional Python package is required for the core. Unsloth, Ollama and a BezzBrainOS HTTP server remain unnecessary. Install the optional presentation dependencies in an isolated virtual environment to enable the full Terminal Edition.
 
 ```powershell
 Set-Location "$HOME\Documents\BezzBrainOS"
-python -B -m unittest -q
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-terminal.txt
+.\.venv\Scripts\python.exe -B -m unittest -q
 .\bezz.cmd --status
 .\bezz.cmd
 ```
 
-First installation only: run `bezz.cmd --migrate` to import PersonalAIOS databases, or `--init` for an empty store. **Do not migrate again when updating an existing BezzBrainOS installation.** Keep independent local backups. `/cloud sol` followed by `YES` authorizes eligible cloud prompts in the current session, not a fixed Sol model. `/local` revokes cloud consent. `/help` shows all commands. `bezz.cmd --no-stream` disables the provisional preview; `bezz.cmd --stream-debug` prints content-free event counters for diagnosis. `Start-BezzBrainOS.cmd` starts the terminal with a double click; `Install-Launcher.ps1` provides optional desktop shortcut/PATH setup.
+First installation only: run `bezz.cmd --migrate` to import PersonalAIOS databases, or `--init` for an empty store. **Do not migrate again when updating an existing BezzBrainOS installation.** Keep independent local backups. `/cloud sol` followed by `YES` authorizes eligible cloud prompts in the current session, not a fixed Sol model. `/local` revokes cloud consent. `/help` shows all commands. `bezz.cmd --no-stream` disables the provisional preview; `bezz.cmd --stream-debug` prints content-free event counters for diagnosis. `bezz.cmd --plain` restores the original append-only terminal (even with the optional libraries installed). `bezz.cmd` automatically uses `.venv` if present; no activation required. `Start-BezzBrainOS.cmd` starts the terminal with a double click; `Install-Launcher.ps1` provides optional desktop shortcut/PATH setup.
 
 ## Documentation
 
@@ -26,7 +28,8 @@ First installation only: run `bezz.cmd --migrate` to import PersonalAIOS databas
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.15.0.md)
+- [Current release notes](docs/releases/v0.16.0.md)
+- [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)
 - [Original core release](docs/releases/v0.13.0.md)
@@ -43,4 +46,4 @@ Cloud consent and budget are enforced in the host. Privacy heuristics are not a 
 python -B -m unittest -q
 ```
 
-Unit/integration tests use synthetic data and fake provider responses; they do not consume Plus quota. Keep personal databases, secrets, exports, logs and real project source outside version control. The supplied `.gitignore` is a safety net, not a substitute for reviewing staged files.
+Run with the optional UI libraries installed for the full suite. Without them, the presentation-specific tests are skipped and the core still runs. Unit/integration tests use synthetic data and fake provider responses; they do not consume Plus quota. Keep personal databases, secrets, exports, logs and real project source outside version control. The supplied `.gitignore` is a safety net, not a substitute for reviewing staged files.

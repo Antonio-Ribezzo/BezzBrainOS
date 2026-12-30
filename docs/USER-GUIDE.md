@@ -2,13 +2,13 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Update to v0.15.0
+## Update to v0.16.0
 
-Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (130 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
+Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Preserve `.git/`, `.gitattributes` and `data/`. For the full UI install the optional dependencies into `.venv` as shown in the [Terminal Edition guide](TERMINAL-EDITION.md), then run the test suite with that interpreter (147 tests expected with dependencies). `bezz.cmd --status` checks the core and `bezz.cmd` opens the interactive terminal. If you skip dependency installation, the original CLI is available. `--plain` forces that mode.
 
 ## Streaming
 
-Try a non-confidential longer answer in your already authorized session, e.g. `Explain optimistic and pessimistic locking with examples and compare their trade-offs.` The terminal should show `live preview (unverified)` when it receives a marked text delta, followed by verified completion metadata. If the observer is unsupported, the model ignores the marker, or the beginning is missed, a full answer appears when verified, as before. No additional model inference is triggered. `bezz.cmd --no-stream` disables observation. Ctrl+C interrupts the local process/turn; provider cancellation remains unconfirmed. Do not type a new prompt until the terminal is ready.
+Try a non-confidential longer answer in your already authorized session, e.g. `Explain optimistic and pessimistic locking with examples and compare their trade-offs.` The terminal should show `live preview (unverified)` when it receives a marked text delta, followed by verified completion metadata. In Rich mode the preview pane is temporary and bounded; the final response is rendered as Markdown after verification. If the observer is unsupported, the model ignores the marker, or the beginning is missed, a full answer appears when verified, as before. No additional model inference is triggered. `bezz.cmd --no-stream` disables observation. Ctrl+C interrupts the local process/turn; provider cancellation remains unconfirmed. Do not type a new prompt until the terminal is ready.
 
 Run `bezz.cmd --stream-debug` if preview is missing. On a normal authorized, longer prompt, `[Streaming]` prints numeric counters and booleans, not message content or session IDs. Interpret these after the completed response:
 

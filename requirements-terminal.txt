@@ -1,0 +1,3 @@
+# Optional Terminal Edition presentation dependencies. Core needs neither.
+rich==15.0.0
+prompt-toolkit==3.0.52

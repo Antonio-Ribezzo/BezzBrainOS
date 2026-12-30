@@ -1,8 +1,12 @@
 # Changelog
 
+## v0.16.0 — Terminal Edition
+
+Optional Rich Markdown, syntax-highlighted code and tables, transient progressive answer pane with spinner, and a prompt-toolkit single-line editor with in-memory per-session history and slash-command completion. Plain fallback, independent optional UI dependencies and automatic Windows virtual-environment launcher. Core, routing, context, privacy and verified-answer semantics unchanged. 147 Linux tests passed with UI dependencies; 140 passed and 7 optional tests skipped without site packages. See `docs/releases/v0.16.0.md`.
+
 ## v0.15.0 — 2026-12-30
 
-Deterministic recent-turn anchoring, bounded lexical retrieval from eligible session history, explicit excerpt markers and identical context for router and worker. Context diagnostics show selected/omitted/excerpted turns and prompt characters. No summary inference, data migration, permission expansion or new dependency. 130 tests passed on Linux; live continuity validation pending. See `docs/releases/v0.15.0.md`.
+Deterministic recent-turn anchoring, bounded lexical retrieval from eligible session history, explicit excerpt markers and identical context for router and worker. Context diagnostics show selected/omitted/excerpted turns and prompt characters. No summary inference, data migration, permission expansion or new dependency. 130 tests passed on Linux and Windows; user confirmed the live continuity regression was corrected and the release pushed to GitHub. See `docs/releases/v0.15.0.md`.
 
 ## v0.14.0 — 2026-12-30
 

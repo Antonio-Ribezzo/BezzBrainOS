@@ -31,3 +31,7 @@ The session is still provider-independent. The model registry and structured esc
 ## v0.15 context optimization
 
 See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md). The latest exchange is labeled separately and adjacent to the current request. The selection is deterministic and does not summarize via a model, alter stored turns, expand cloud permissions or guarantee complete semantic recall. Private memory/document retrieval is unchanged.
+
+## v0.16 terminal presentation
+
+`terminal_ui.py` is an optional presentation/input adapter. Rich displays a transient bounded text preview and a final Markdown document only after `Core.ask` returns; prompt-toolkit uses an in-memory editor history scoped to the currently opened conversation. Neither presentation library participates in provider selection, prompts, token estimation, permissions, SQLite or transport. `--plain` retains the v0.15 append-only display. Optional packages are installed explicitly in `.venv`; startup does not fetch packages. See [Terminal Edition](TERMINAL-EDITION.md).
