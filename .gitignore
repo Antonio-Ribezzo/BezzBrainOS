@@ -1,0 +1,54 @@
+# Local personal information: never commit databases, snapshots, or logs.
+data/
+.bezz.lock
+.bezz-import-*/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.db3
+*.db3-*
+*.bak
+*.backup
+*.log
+backups/
+results/
+exports/
+# Credentials and machine-specific settings
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.kdbx
+credentials.json
+auth.json
+secrets/
+.vscode/
+.idea/
+# Python/build artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+build/
+dist/
+*.egg-info/
+# Distribution archives and downloaded models
+*.zip
+*.gguf
+*.onnx
+models/
+# Only the two shipped OpenCode config files in this template are versioned.
+/cloud-workspace/*
+!/cloud-workspace/opencode.json
+!/cloud-workspace/.opencode/
+/cloud-workspace/.opencode/*
+!/cloud-workspace/.opencode/agents/
+/cloud-workspace/.opencode/agents/*
+!/cloud-workspace/.opencode/agents/direct-answer.md

@@ -1,0 +1,25 @@
+# Architecture
+
+## Scope
+
+General-purpose personal assistant. Coding is a specialized skill, not the identity of the system. The terminal is the current frontend; VS Code and other interfaces should use the same core, session storage and quota policy.
+
+## Current execution flow
+
+1. `bezz.py` owns CLI rendering and commands; `core.py` owns sessions and dispatch.
+2. `execution_engine.py` and `semantic_tools.py` implement deterministic and validated read-only operations.
+3. `cloud_policy.py` and session-specific consent block unauthorized calls; `usage_ledger.py` records attempts and observed counters.
+4. `core.py` builds a bounded context from eligible history (last eight turns, up to 12,000 prompt characters). Model choice is evaluated on each prompt, never pinned to a chat.
+5. `model_adapter.py` invokes the native OpenCode executable with a dedicated deny-all agent. `cloud-workspace` is a tracked template; the CLI copies exactly two configuration files into a temporary workspace outside Git working trees. Runtime checks compare pinned hashes. The user must verify supported authentication separately. Global OpenCode configuration is not controlled by this application.
+6. Luna answers directly, requests a numeric tool, or emits a single allowed escalation to Terra, Sol or Astra. Worker receives original request and eligible history; no third inference. Final export validates the session, exact prompt, agent, model and response.
+7. `streaming.py` and `live_events.py` observe only text events matched to the active CLI session/message, and never issue model prompts. An ordinary-answer marker gates display. Terminal output is provisional; the verified final answer is the sole source of truth. If the event stream is unavailable or partial, final output remains available without retry. A failure/cancelled request does not save a completed turn.
+8. SQLite owns sessions, memory, knowledge and usage. Imported data is an independent snapshot of PersonalAIOS, not a synchronization mechanism.
+
+## Future boundaries
+
+- Optimize context retrieval and reasoning settings without sending unrelated workspace or private memory content.
+- Introduce typed skills and approval-scoped actions for study, research, planning, entrepreneurship and coding.
+- Native VS Code diffs and language server tools should avoid unnecessary LLM calls. Do not send an entire repository by default.
+- A coding agent can be a specialized tool; do not route every question through an agentic backend.
+- Local model support is optional for offline or private tasks. Until implemented, unsupported confidential requests are stopped.
+- No inference quota exemption, no credential scraping, no browser automation of ChatGPT, no automatic credit purchases.

@@ -1,0 +1,22 @@
+# Roadmap
+
+The project targets general-purpose personal intelligence, low-friction access, per-prompt dynamic routing and quota efficiency. Versions are targets, not promises of dates or completed capability.
+
+| Version | Scope | Status |
+|---|---|---|
+| v0.13.0 | Quota-First Core, migration, first terminal, basic per-prompt routing | Windows acceptance for core and ordinary responses; simulated escalation |
+| v0.13.2 | Streaming race hardening and diagnostics | Implemented; live Windows validation pending |
+| v0.13.1 | Live preview, Git foundation, documentation | Implemented; live Windows validation pending |
+| v0.14 | Intelligent Model Router: task quality and escalation policies | Planned |
+| v0.15 | Shared Context & Token Optimization | Planned |
+| v0.16 | Terminal Edition: richer formatting and interaction | Planned (basic streaming advanced to v0.13.1) |
+| v0.17 | VS Code extension and authorized coding integration | Planned |
+| v0.18 | Adaptive Quota Manager | Planned |
+| v0.19 | Personal Memory & Knowledge Evolution | Planned |
+| v0.20 | University & Learning Skills | Planned |
+| v0.21 | Entrepreneurship & Research Skills | Planned |
+| v0.22 | Personal Planning & Goal Management | Planned |
+| v0.23 | Task Planning & Automation | Planned |
+| v1.0 | Unified personal assistant validation | Planned |
+
+Use a disposable independent project for coding benchmarks, never protected university or employer/client projects. Measure quality, latency, tool success, actual attempts and observed quota change; compare comparable workloads and keep synthetic benchmarks separate from real data.

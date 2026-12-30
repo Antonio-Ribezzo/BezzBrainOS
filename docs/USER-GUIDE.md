@@ -1,0 +1,24 @@
+# User guide
+
+The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
+
+## Update to v0.13.2
+
+Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (102 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
+
+## Streaming
+
+Try a non-confidential longer answer in your already authorized session, e.g. `Explain optimistic and pessimistic locking with examples and compare their trade-offs.` The terminal should show `live preview (unverified)` when it receives a marked text delta, followed by verified completion metadata. If the observer is unsupported, the model ignores the marker, or the beginning is missed, a full answer appears when verified, as before. No additional model inference is triggered. `bezz.cmd --no-stream` disables observation. Ctrl+C interrupts the local process/turn; provider cancellation remains unconfirmed. Do not type a new prompt until the terminal is ready.
+
+Run `bezz.cmd --stream-debug` if preview is missing. On a normal authorized, longer prompt, `[Streaming]` prints numeric counters and booleans, not message content or session IDs. Interpret these after the completed response:
+
+- `ready_event=false`, `event_frames=0`: no event received before starting, or the observer returned no frames; check `observer_state` and total frames.
+- `text_frames>0`, `matched_frames=0`: no compatible text frame matched this run's session and message.
+- `delta_updates>0`, `marked_preview_updates=0`, `final_marked_answer=false`: no marked answer available for preview (if `final_control_frame=true`, no text preview is expected).
+- `delta_updates>0`, `marked_preview_updates>0`: the marked preview callback ran; check whether it actually arrived before completion. Counts do not by themselves prove low latency.
+
+The observer waits up to three seconds for a first frame, and keeps up to 128 early text frames (64 Ki characters of text) transiently until session/message binding. Unmatched frames are discarded; nothing is written to disk by diagnostics. The final CLI response and session export verification are unchanged. No inference retry.
+
+## Usage
+
+`/usage` shows distinct engine groups with labels, e.g. `python-general` and `python-semantic`, or imported engines and `bezz-model`. This is not a double count within a group. Budget totals include migrated attempts on the same calendar day. They are not subscription usage percentages. Consult the official account usage page for actual limits.
