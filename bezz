@@ -1,0 +1,20 @@
+#!/bin/sh
+# Portable launcher. No installation, auth, or provider call on its own.
+set -eu
+script=$0
+case "$script" in */*) ;; *) script=$(command -v "$script");; esac
+# Resolve links without GNU readlink -f (not available on older macOS).
+hops=0
+while [ -L "$script" ]; do
+    hops=$((hops+1)); [ "$hops" -le 40 ] || { echo 'Launcher symlink loop' >&2; exit 1; }
+    link=$(readlink "$script")
+    case "$link" in /*) script=$link;; *) script=$(dirname "$script")/$link;; esac
+done
+root=$(CDPATH= cd -- "$(dirname "$script")" && pwd -P)
+if [ -x "$root/.venv/bin/python" ]; then
+    python="$root/.venv/bin/python"
+else
+    python=${PYTHON:-python3}
+fi
+"$python" -c 'import sys; sys.exit(0 if sys.version_info >= (3,12) else 1)' || { echo 'Python 3.12+ required; run setup.sh or set PYTHON.' >&2; exit 1; }
+exec "$python" -B "$root/bezz.py" "$@"

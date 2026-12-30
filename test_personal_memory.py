@@ -24,5 +24,5 @@ class ExtractionTests(unittest.TestCase):
             self.assertEqual(candidates(q),[])
     def test_explicit_and_projects(self):
         self.assertEqual(candidates('Remember that I prefer concise answers.'),[('preferences','I prefer concise answers.')])
-        self.assertEqual(candidates("I'm working on EnerPrice."), [('projects',"I'm working on EnerPrice.")])
+        self.assertEqual(candidates("I'm working on Project Aster."), [('projects',"I'm working on Project Aster.")])
 

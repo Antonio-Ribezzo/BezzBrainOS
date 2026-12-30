@@ -4,7 +4,7 @@ Benchmark indipendente e riproducibile, non una patch di PersonalAIOS. Obiettivo
 
 ## Perimetro e sicurezza
 
-- Non modificare `router-v03`, EnerPrice, il database, le autorizzazioni, OpenCode, il modello Qwen4 o la sua context window.
+- Non modificare `router-v03`, il progetto universitario protetto, il database, le autorizzazioni, OpenCode, il modello Qwen4 o la sua context window.
 - Il parser e il registro degli strumenti sono copie esatte da `PersonalAIOS-v0.11.5-Semantic-Task-Router.zip` (file `execution_engine.py` e `semantic_tools.py`). Le altre funzionalità della web app non sono caricate.
 - Nessun prompt reale, documento reale, memoria reale, API OpenAI o quota ChatGPT Plus. Tutto il dataset è sintetico. Le richieste di modifica codice, esecuzione comandi, cancellazione e invio cloud sono casi negativi: non vengono eseguite. `defer` significa "nessuno dei dodici strumenti read-only può soddisfare la richiesta da solo", non "invia a GPT".
 - Le chiamate di inferenza si limitano a `127.0.0.1:11434` (Ollama) e `127.0.0.1:8888` (Unsloth Studio). Nessun proxy o redirect. Il download esplicito dei modelli e dei pacchetti necessita Internet; MiniLM esegue poi soltanto su CPU in locale.

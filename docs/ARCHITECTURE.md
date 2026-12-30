@@ -35,3 +35,7 @@ See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md). The latest exchange is l
 ## v0.16 terminal presentation
 
 `terminal_ui.py` is an optional presentation/input adapter. Rich displays a transient bounded text preview and a final Markdown document only after `Core.ask` returns; prompt-toolkit uses an in-memory editor history scoped to the currently opened conversation. Neither presentation library participates in provider selection, prompts, token estimation, permissions, SQLite or transport. `--plain` retains the v0.15 append-only display. Optional packages are installed explicitly in `.venv`; startup does not fetch packages. See [Terminal Edition](TERMINAL-EDITION.md).
+
+## v0.16.1 platform adapter
+
+`executor.py` discovers native PE/Mach-O/ELF OpenCode executables on Windows/macOS/Linux, with explicit path override. Binary format checks are not signature or provenance checks. Shell wrappers are not used; model arguments, deny-all config and export verification are unchanged. `bezz` and `setup.sh` are POSIX launch/setup helpers. No provider requests occur in CI, which runs synthetic tests on three OS families. The default local storage layout and consent policy are unchanged. See [Installation](INSTALLATION.md).

@@ -52,3 +52,9 @@ models/
 !/cloud-workspace/.opencode/agents/
 /cloud-workspace/.opencode/agents/*
 !/cloud-workspace/.opencode/agents/direct-answer.md
+# macOS and local editor/OS artifacts
+.DS_Store
+.AppleDouble
+._*
+Thumbs.db
+*.swp

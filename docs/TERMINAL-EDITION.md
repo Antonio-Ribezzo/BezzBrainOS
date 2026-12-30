@@ -2,7 +2,9 @@
 
 The terminal is the general-purpose UI for BezzBrainOS. It does not own the intelligence core or a provider session. Rich and prompt-toolkit are optional presentation libraries; the original plain CLI stays available. This release intentionally does not implement a full-screen IDE, multiline prompt editor, or new agent tools.
 
-## Windows installation
+## Installation
+
+For the current Windows, macOS and Linux setup, see [INSTALLATION.md](INSTALLATION.md). The following Windows example describes the original v0.16 environment.
 
 From the existing repository root (after applying the patch and backing up `data/`):
 
@@ -13,7 +15,7 @@ python -m venv .venv
 .\bezz.cmd
 ```
 
-The optional top-level package versions match the Linux test environment (Rich 15.0.0, prompt-toolkit 3.0.52); their transitive dependencies are resolved by pip, not fully locked. This is a one-time explicit package installation, not an LLM call. No automatic downloads or installation happen at startup. The launcher uses `.venv\Scripts\python.exe` when present, otherwise `python.exe` from PATH. Existing double-click and desktop launchers continue to call it. If `.venv` already exists, use its interpreter to install requirements instead of recreating it. No PowerShell activation is required. On Unix-like terminals use `python -m venv .venv`, `.venv/bin/python -m pip install -r requirements-terminal.txt` and `.venv/bin/python -B bezz.py`.
+The optional top-level package versions match the Linux test environment (Rich 15.0.0, prompt-toolkit 3.0.52); their transitive dependencies are resolved by pip, not fully locked. This is a one-time explicit package installation, not an LLM call. No automatic downloads or installation happen at startup. The launcher uses `.venv\Scripts\python.exe` when present, otherwise `python.exe` from PATH. Existing double-click and desktop launchers continue to call it. If `.venv` already exists, use its interpreter to install requirements instead of recreating it. No PowerShell activation is required. On macOS and Linux, v0.16.1 adds `sh setup.sh` and `./bezz`.
 
 ## Interaction
 
@@ -25,4 +27,4 @@ The optional top-level package versions match the Linux test environment (Rich 1
 
 ## Validation and limitations
 
-The Rich live pane is deliberately transient rather than a full-screen application. The preview tail is not a replacement for the complete transcript. No interactive UI state is sent to OpenCode. Rich and prompt-toolkit have been tested with synthetic data on Linux; the Windows terminal, real provider streaming in the new presentation, and batch-launcher virtual-environment selection require user acceptance. If your terminal is incompatible, start `bezz.cmd --plain`. The optional libraries can be absent, and non-interactive/dumb terminals do not enable the enhanced UI. No automatic retry is introduced. Actual subscription quota is not measured by this release.
+The Rich live pane is deliberately transient rather than a full-screen application. The preview tail is not a replacement for the complete transcript. No interactive UI state is sent to OpenCode. Rich and prompt-toolkit have been tested with synthetic data on Linux; the maintainer subsequently reported successful Windows acceptance and publication of v0.16.0. macOS/Linux real provider validation is still pending. If your terminal is incompatible, start `bezz.cmd --plain`. The optional libraries can be absent, and non-interactive/dumb terminals do not enable the enhanced UI. No automatic retry is introduced. Actual subscription quota is not measured by this release.

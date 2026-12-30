@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.16.1 — Open Source & Cross-Platform Setup
+
+MIT license, public-repository documentation, contributor/security guidance, generalized personal project references in the current tree, POSIX setup and launcher, native Windows/macOS/Linux OpenCode discovery, cross-platform CI, LF shell attributes and local OS ignore rules. Existing core and data unchanged. 160 Linux tests passed (153 passed and seven optional skips without site packages); macOS and updated Windows acceptance pending. Git history and remote visibility are not changed by the patch. See `docs/releases/v0.16.1.md`.
+
 ## v0.16.0 — Terminal Edition
 
 Optional Rich Markdown, syntax-highlighted code and tables, transient progressive answer pane with spinner, and a prompt-toolkit single-line editor with in-memory per-session history and slash-command completion. Plain fallback, independent optional UI dependencies and automatic Windows virtual-environment launcher. Core, routing, context, privacy and verified-answer semantics unchanged. 147 Linux tests passed with UI dependencies; 140 passed and 7 optional tests skipped without site packages. See `docs/releases/v0.16.0.md`.

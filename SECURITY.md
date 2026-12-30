@@ -1,0 +1,5 @@
+# Security policy
+
+BezzBrainOS is experimental, pre-1.0 software. Cloud authorization, local budget thresholds, an isolated provider workspace and deterministic checks reduce some risks but do not constitute a complete sandbox or data-loss-prevention system. The app does not guarantee confidentiality, absence of provider retention, or cancellation of a remote inference. Local data stores are not encrypted by BezzBrainOS. Use trusted software, OS access controls and backups. Never enter employer/client secrets or credentials; do not assume `.gitignore` protects all files or previous Git history.
+
+For potential vulnerabilities, use GitHub's private vulnerability reporting feature if enabled, or contact the maintainer privately through an established channel. Do not post exploit details, secrets, or personal data in a public issue. Provide a minimal synthetic reproduction, affected version and OS. No response-time or support guarantee is made. Only the latest development line receives intended fixes; older experimental releases are historical.

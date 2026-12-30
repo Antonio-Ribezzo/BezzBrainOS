@@ -2,33 +2,50 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.16.0 — Terminal Edition.
+**Current release:** v0.16.1 — Open Source & Cross-Platform Setup.
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
-## Start on Windows
+## Quick start
 
-Requirements: Python 3.12+, existing OpenCode installation with supported ChatGPT subscription sign-in. No additional Python package is required for the core. Unsloth, Ollama and a BezzBrainOS HTTP server remain unnecessary. Install the optional presentation dependencies in an isolated virtual environment to enable the full Terminal Edition.
+BezzBrainOS is an early-stage open-source project, licensed under [MIT](LICENSE). The core requires Python 3.12+; cloud inference requires a compatible native OpenCode CLI and your own supported provider authentication. No local model or HTTP server is required. See the [complete installation guide](docs/INSTALLATION.md) for all platforms, provider setup, local data and migration.
+
+```sh
+git clone https://github.com/Antonio-Ribezzo/BezzBrainOS.git
+cd BezzBrainOS
+```
+
+**Windows (PowerShell)**
 
 ```powershell
-Set-Location "$HOME\Documents\BezzBrainOS"
-python -m venv .venv
+if (-not (Test-Path .venv)) { python -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r requirements-terminal.txt
 .\.venv\Scripts\python.exe -B -m unittest -q
-.\bezz.cmd --status
+.\bezz.cmd --init
 .\bezz.cmd
 ```
 
-First installation only: run `bezz.cmd --migrate` to import PersonalAIOS databases, or `--init` for an empty store. **Do not migrate again when updating an existing BezzBrainOS installation.** Keep independent local backups. `/cloud sol` followed by `YES` authorizes eligible cloud prompts in the current session, not a fixed Sol model. `/local` revokes cloud consent. `/help` shows all commands. `bezz.cmd --no-stream` disables the provisional preview; `bezz.cmd --stream-debug` prints content-free event counters for diagnosis. `bezz.cmd --plain` restores the original append-only terminal (even with the optional libraries installed). `bezz.cmd` automatically uses `.venv` if present; no activation required. `Start-BezzBrainOS.cmd` starts the terminal with a double click; `Install-Launcher.ps1` provides optional desktop shortcut/PATH setup.
+**macOS / Linux**
+
+```sh
+sh setup.sh
+./bezz --init
+./bezz
+```
+
+On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `--init` is for new installations only; existing users must preserve `data/` and skip initialization and migration. `--migrate` is an optional one-time legacy PersonalAIOS import. Run `--status` for local checks. `/cloud luna` (followed by `YES`) authorizes eligible cloud prompts; `/cloud sol` permits automatic escalation up to Sol, not a fixed Sol session. `/local` revokes consent. `/help` lists commands. Launchers support `--plain`, `--no-stream` and `--stream-debug`.
+
+**Platform validation:** Windows real-provider/terminal acceptance through v0.16.0; Linux v0.16.1 local tests; macOS and POSIX real-provider acceptance pending. CI is configured for Windows, macOS and Linux with Python 3.12 and 3.13; jobs must still run on GitHub.
 
 ## Documentation
 
+- [Installation on Windows, macOS and Linux](docs/INSTALLATION.md)
 - [Architecture and design boundaries](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.16.0.md)
+- [Current release notes](docs/releases/v0.16.1.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)
@@ -42,8 +59,8 @@ Cloud consent and budget are enforced in the host. Privacy heuristics are not a 
 
 ## Development
 
-```powershell
+```sh
 python -B -m unittest -q
 ```
 
-Run with the optional UI libraries installed for the full suite. Without them, the presentation-specific tests are skipped and the core still runs. Unit/integration tests use synthetic data and fake provider responses; they do not consume Plus quota. Keep personal databases, secrets, exports, logs and real project source outside version control. The supplied `.gitignore` is a safety net, not a substitute for reviewing staged files.
+Run with the optional UI libraries installed for the full suite. Without them, the presentation-specific tests are skipped and the core still runs. Unit/integration tests use synthetic data and fake provider responses; they do not consume Plus quota. Keep personal databases, secrets, exports, logs and real project source outside version control. The supplied `.gitignore` is a safety net, not a substitute for reviewing staged files. See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md). Third-party software, authentication and service terms are independent of this project's MIT license.

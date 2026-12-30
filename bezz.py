@@ -59,7 +59,7 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.16.0 | Terminal Edition'
+    title='BezzBrainOS v0.16.1 | Terminal Edition'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -197,7 +197,7 @@ def main(argv=None):
     parser.add_argument('--adaptive-effort',action='store_true',help='Experimental per-call reasoning variants; requires catalog support, no retry')
     parser.add_argument('--plain',action='store_true',help='Use the original plain terminal without optional UI libraries')
     parser.add_argument('--no-stream',action='store_true',help='Disable optional live preview')
-    parser.add_argument('--opencode-exe',help='Full path to native opencode.exe (or auto-discovery)')
+    parser.add_argument('--opencode-exe',help='Full path to native OpenCode binary (or auto-discovery)')
     args=parser.parse_args(argv);data=args.data.resolve()
     if data==args.legacy_data.resolve() or data==LEGACY.resolve():
         out('Refusing to use legacy data in place. Import into a separate directory.');return 2

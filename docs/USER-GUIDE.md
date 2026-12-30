@@ -2,9 +2,9 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Update to v0.16.0
+## Install or update to v0.16.1
 
-Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Preserve `.git/`, `.gitattributes` and `data/`. For the full UI install the optional dependencies into `.venv` as shown in the [Terminal Edition guide](TERMINAL-EDITION.md), then run the test suite with that interpreter (147 tests expected with dependencies). `bezz.cmd --status` checks the core and `bezz.cmd` opens the interactive terminal. If you skip dependency installation, the original CLI is available. `--plain` forces that mode.
+See the [cross-platform installation guide](INSTALLATION.md). Exit via `/exit` and back up `data/` independently before updating. Do not run `--migrate` or `--init` again. Preserve `.git/` and `data/`. The Windows launcher is `bezz.cmd`; on macOS and Linux use `./bezz` after `sh setup.sh`. Run `--status` for local checks and `--plain` for the original display. Optional UI dependencies remain isolated in `.venv`. See [Terminal Edition](TERMINAL-EDITION.md).
 
 ## Streaming
 
