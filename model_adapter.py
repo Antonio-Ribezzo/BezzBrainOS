@@ -7,7 +7,7 @@ from luna_transport import check_agent, parse_events, verify_export
 from usage_metrics import observe_usage
 from streaming import run_live, preview_answer
 
-MODELS = {'luna':'openai/gpt-6-luna','terra':'openai/gpt-6.1-terra','sol':'openai/gpt-6.2-sol','astra':'openai/gpt-6.3-astra'}
+from model_registry import MODELS, REGISTRY
 
 @dataclass(frozen=True)
 class Response:
@@ -20,11 +20,16 @@ class ModelFailure(RuntimeError):
         self.usage = usage
 
 class OpenCodeAdapter:
-    def __init__(self, workspace: Path, executable=None, on_preview=None, on_stream_debug=None):
+    def __init__(self, workspace: Path, executable=None, on_preview=None, on_stream_debug=None, adaptive_effort=False):
         self.workspace = workspace
         self.executable = executable
         self.on_preview = on_preview
         self.on_stream_debug = on_stream_debug
+        self.adaptive_effort = adaptive_effort
+
+    def choose_effort(self, model, effort):
+        allowed=next((m.efforts for m in REGISTRY.values() if m.id==model),())
+        return effort if self.adaptive_effort and effort in allowed else "default"
 
     def check(self):
         check_agent(self.workspace)
@@ -36,11 +41,14 @@ class OpenCodeAdapter:
                 raise ValueError('Dedicated cloud workspace differs from shipped deny-all configuration.')
         return find_executable(self.executable)
 
-    def __call__(self, model, prompt):
+    def __call__(self, model, prompt, *, effort="default"):
         if model not in MODELS.values() or '\n' in prompt or '\r' in prompt or not prompt.startswith('BezzBrainOS '):
             raise ValueError('Invalid provider request.')
+        if effort != 'default' and self.choose_effort(model,effort)!=effort:
+            raise ValueError('Unapproved reasoning variant.')
         exe = self.check()
-        args=[str(exe),'run','--model',model,'--agent','direct-answer','--format','json',prompt]
+        selector=model if effort=='default' else model+'#'+effort
+        args=[str(exe),'run','--model',selector,'--agent','direct-answer','--format','json',prompt]
         if len(subprocess.list2cmdline(args).encode('utf-16-le'))//2 > 28000:
             raise ValueError('Prompt exceeds Windows argument limit.')
         usage=None
@@ -60,12 +68,12 @@ class OpenCodeAdapter:
             if self.on_stream_debug is not None and self.on_preview is not None:
                 diagnostic = dict(getattr(result, 'stream_diagnostics', {}))
                 diagnostic['final_marked_answer'] = preview_answer(raw) is not None
-                diagnostic['final_control_frame'] = raw.lstrip().startswith(('BEZZ_ROUTE_V1','PAIOS_TOOL_V1'))
+                diagnostic['final_control_frame'] = raw.lstrip().startswith(('BEZZ_ROUTE_V1','BEZZ_ROUTE_V2','PAIOS_TOOL_V1'))
                 self.on_stream_debug(diagnostic)
             result=subprocess.run([str(exe),'session','export',metrics['session_id']],cwd=self.workspace,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,encoding='utf-8-sig',errors='strict',timeout=15,check=True)
             if len(result.stdout)>2_000_000:
                 raise ModelFailure(usage)
-            verify_export(result.stdout,prompt,metrics['session_id'],raw,expected_model=model)
+            verify_export(result.stdout,prompt,metrics['session_id'],raw,expected_model=model,expected_variant=effort if effort!='default' else None)
             return Response(raw,usage)
         except KeyboardInterrupt:
             raise

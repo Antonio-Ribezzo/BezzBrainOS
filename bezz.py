@@ -6,6 +6,7 @@ from pathlib import Path
 from core import Core, Blocked, PYTHON
 from migration import copy_legacy, exclusive_runtime
 from model_adapter import OpenCodeAdapter, MODELS, ModelFailure
+from model_registry import REGISTRY
 
 ROOT=Path(__file__).resolve().parent
 LEGACY=ROOT.parent/'PersonalAIOS'/'router-v02'/'data'
@@ -52,6 +53,8 @@ HELP='''Commands (local unless explicitly noted):
  /search QUERY             Search local indexed excerpts
  /usage                    Local execution ledger and estimated daily budget
  /budget CALLS TOKENS      Set daily limits (not official Plus quota)
+ /models                   Show model registry and relative weights (no cloud)
+ /weighted-budget UNITS    Set optional weighted daily threshold (0 disables)
  /help                     Show commands
  /exit                     Exit; session and policy persist
 Normal prompts: Python fast path, otherwise Luna with automatic escalation within the authorized tier.
@@ -59,10 +62,11 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    heading('BezzBrainOS v0.13.2 | Quota-First Core')
+    heading('BezzBrainOS v0.14.0 | Quota-First Core')
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
     out(f'Max model tier: {p["tier"]} | Daily budget: {b["calls_started"]}/{b["daily_calls"]} attempts, {b["budget_tokens"]}/{b["daily_tokens"]} estimated tokens')
     out('Python ready | SQLite ready | Local LLM not required | No HTTP server')
+    out(f'Weighted proxy: {b["weighted_units"]}/{b["weighted_limit"] or "off"} units | Reasoning variants: '+('experimental' if getattr(adapter,'adaptive_effort',False) else 'provider default'))
     try:
         exe=adapter.check();out('OpenCode configuration: OK (no inference or authentication/billing verification)')
     except (OSError,ValueError,RuntimeError):out('OpenCode unavailable or configuration invalid. Local operations remain available.')
@@ -115,6 +119,7 @@ def render(result,preview=None):
     shown=preview.finish(result) if preview is not None else False
     heading(result.model + f' | {result.seconds:.2f}s | {len(result.calls)} cloud call(s)')
     if len(result.calls)>1:out('Route: '+' -> '.join(result.calls))
+    if result.calls:out('Decision: '+result.route_reason+' | requested variant(s): '+', '.join(result.efforts))
     if result.omitted_turns:out(f'Context: {result.omitted_turns} older turns omitted by context budget.')
     if not shown:out(result.text)
 
@@ -159,6 +164,11 @@ def command(core,key,line,preview=None):
     elif cmd=='/search':
         for hit in core.knowledge.search(arg):out(f'\n{hit["title"]} — {hit["location"]}\n{hit["content"]}')
     elif cmd=='/usage':out(core.ledger.answer());out(json.dumps(core.budget(),indent=2,ensure_ascii=False))
+    elif cmd=='/models':
+        for tier,m in REGISTRY.items():out(f'{tier} | {m.id} | weight {m.weight} | {m.purpose}')
+        out('Weights are local Standard credit-rate proxies, not actual Plus usage.')
+    elif cmd=='/weighted-budget':
+        core.set_weighted_budget(int(arg));out('Weighted local threshold updated (0 disables).')
     elif cmd=='/budget':
         calls,tokens=map(int,arg.split());core.set_budget(calls,tokens);out('Local daily budget updated.')
     else:out('Unknown command. /help')
@@ -173,6 +183,7 @@ def main(argv=None):
     parser.add_argument('--legacy-data',type=Path,default=LEGACY)
     parser.add_argument('--data',type=Path,default=ROOT/'data')
     parser.add_argument('--stream-debug',action='store_true',help='Show content-free live event counters')
+    parser.add_argument('--adaptive-effort',action='store_true',help='Experimental per-call reasoning variants; requires catalog support, no retry')
     parser.add_argument('--no-stream',action='store_true',help='Disable optional live preview')
     parser.add_argument('--opencode-exe',help='Full path to native opencode.exe (or auto-discovery)')
     args=parser.parse_args(argv);data=args.data.resolve()
@@ -193,7 +204,7 @@ def main(argv=None):
                 out('No data store. Run --migrate to import existing PersonalAIOS databases, or --init for a new empty store.');return 2
             preview=TerminalPreview() if not args.no_stream and not (args.status or args.init) else None
             workspace=prepare_cloud_workspace(ROOT/'cloud-workspace',Path(runtime))
-            adapter=OpenCodeAdapter(workspace,args.opencode_exe or os.environ.get('BEZZ_OPENCODE_EXE'),preview.update if preview else None, (lambda d: out("\n[Streaming] "+json.dumps(d,sort_keys=True))) if args.stream_debug else None)
+            adapter=OpenCodeAdapter(workspace,args.opencode_exe or os.environ.get('BEZZ_OPENCODE_EXE'),preview.update if preview else None, (lambda d: out("\n[Streaming] "+json.dumps(d,sort_keys=True))) if args.stream_debug else None, adaptive_effort=args.adaptive_effort)
             core=Core(data,adapter);key=core.active();status(core,adapter,key)
             if args.status or args.init:return 0
             out('Type /help for commands. Type /cloud once per session to enable GPT.')

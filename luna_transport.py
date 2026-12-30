@@ -52,7 +52,7 @@ def parse_events(stdout):
     return raw, metrics
 
 
-def verify_export(stdout, prompt, session, raw, expected_model=MODEL):
+def verify_export(stdout, prompt, session, raw, expected_model=MODEL, expected_variant=None):
     data = json.loads(stdout)
     info = data['info']
     if info.get('id') != session or info.get('agent') != AGENT or info.get('outcome') != 'succeeded':
@@ -60,6 +60,8 @@ def verify_export(stdout, prompt, session, raw, expected_model=MODEL):
     model = info.get('model', {})
     if (model.get('providerID'), model.get('id')) != tuple(expected_model.split('/', 1)):
         raise CloudProtocolError('Unexpected exported model')
+    if expected_variant is not None and model.get('variant') != expected_variant:
+        raise CloudProtocolError('Unexpected exported reasoning variant')
     messages = data['messages']
     users = [m for m in messages if m.get('type') == 'user']
     answers = [m for m in messages if m.get('type') == 'assistant']
@@ -70,6 +72,8 @@ def verify_export(stdout, prompt, session, raw, expected_model=MODEL):
     model = answers[0].get('model', {})
     if (model.get('providerID'), model.get('id')) != tuple(expected_model.split('/', 1)):
         raise CloudProtocolError('Unexpected assistant model')
+    if expected_variant is not None and model.get('variant') != expected_variant:
+        raise CloudProtocolError('Unexpected assistant reasoning variant')
     content=answers[0].get('content', [])
     if any(c.get('type') not in {'text','reasoning'} for c in content):
         raise CloudProtocolError('Unexpected assistant content')

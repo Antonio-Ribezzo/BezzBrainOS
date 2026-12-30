@@ -2,9 +2,9 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Update to v0.13.2
+## Update to v0.14.0
 
-Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (102 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
+Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (114 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
 
 ## Streaming
 
@@ -22,3 +22,7 @@ The observer waits up to three seconds for a first frame, and keeps up to 128 ea
 ## Usage
 
 `/usage` shows distinct engine groups with labels, e.g. `python-general` and `python-semantic`, or imported engines and `bezz-model`. This is not a double count within a group. Budget totals include migrated attempts on the same calendar day. They are not subscription usage percentages. Consult the official account usage page for actual limits.
+
+## Cost-aware routing
+
+See [MODEL-ROUTING.md](MODEL-ROUTING.md). `/models` lists the versioned model catalog, `/usage` includes a local weighted proxy, `/weighted-budget N` sets a daily proxy threshold (0 disables it). The original raw attempt/token budget and session maximum tier still apply. The experimental `--adaptive-effort` flag requests catalog variants; normal startup retains provider defaults until real compatibility is established. No new consent or migration is required because no new data classes are transmitted.

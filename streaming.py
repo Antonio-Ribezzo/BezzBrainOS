@@ -10,7 +10,7 @@ import time
 from live_events import LiveObserver, LivePreview
 
 ANSWER_MARKER = 'BEZZ_ANSWER_V1 '
-CONTROL = ('BEZZ_ROUTE_V1', 'PAIOS_TOOL_V1', 'BEZZ_ANSWER_V1')
+CONTROL = ('BEZZ_ROUTE_V1', 'BEZZ_ROUTE_V2', 'PAIOS_TOOL_V1', 'BEZZ_ANSWER_V1')
 MAX_OUTPUT = 2_000_000
 
 

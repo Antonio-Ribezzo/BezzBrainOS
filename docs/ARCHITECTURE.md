@@ -23,3 +23,7 @@ General-purpose personal assistant. Coding is a specialized skill, not the ident
 - A coding agent can be a specialized tool; do not route every question through an agentic backend.
 - Local model support is optional for offline or private tasks. Until implemented, unsupported confidential requests are stopped.
 - No inference quota exemption, no credential scraping, no browser automation of ChatGPT, no automatic credit purchases.
+
+## v0.14 model routing
+
+The session is still provider-independent. The model registry and structured escalation contract are described in [MODEL-ROUTING.md](MODEL-ROUTING.md). A local additive `bezz_router_settings` table stores the optional weighted threshold; the execution ledger remains the source of usage counters. The controller checks both budgets before each invocation. No new provider session owns history, and no new native tool permissions are granted.

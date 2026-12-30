@@ -13,6 +13,7 @@ from semantic_tools import TOOLS, instructions, parse_proposal, render_result, i
 from cloud_policy import CloudPolicy, public_calculation, question_block_reason, LOCAL_CONTEXT, DATA_SHAPE
 from usage_ledger import UsageLedger
 from model_adapter import MODELS, ModelFailure
+from model_registry import REGISTRY, REASONS, DEFAULT_EFFORT, weighted_today
 from streaming import final_answer
 from orchestrator import PRIVATE, FOLLOWUP
 
@@ -30,21 +31,39 @@ class TurnResult:
     calls: tuple=()
     omitted_turns: int=0
     saved: bool=True
+    route_reason: str="deterministic"
+    efforts: tuple=()
 
 class Blocked(ValueError):
     pass
 
-def route_request(text):
-    if not text.lstrip().startswith('BEZZ_ROUTE_V1'):
+def route_decision(text):
+    if not text.lstrip().startswith('BEZZ_ROUTE_V'):
         return None
     frame=text.strip()
-    if not frame.startswith(ROUTE_PREFIX) or len(frame)>100 or '\n' in frame:
+    if len(frame)>240 or '\n' in frame or '\r' in frame:
         raise ValueError('Invalid model escalation frame.')
-    # Exact grammar avoids duplicate keys, arbitrary model identifiers and instructions.
-    match=re.fullmatch(r'BEZZ_ROUTE_V1\s+\{\s*"tier"\s*:\s*"(terra|sol|astra)"\s*\}',frame)
-    if not match:
-        raise ValueError('Invalid model escalation frame.')
-    return match[1]
+    old=re.fullmatch(r'BEZZ_ROUTE_V1\s+\{\s*"tier"\s*:\s*"(terra|sol|astra)"\s*\}',frame)
+    if old:
+        return old[1],'legacy_escalation',DEFAULT_EFFORT[old[1]]
+    def strict(pairs):
+        obj={}
+        for k,v in pairs:
+            if k in obj:raise ValueError('Duplicate route field.')
+            obj[k]=v
+        return obj
+    if not frame.startswith('BEZZ_ROUTE_V2 '):raise ValueError('Invalid model escalation frame.')
+    obj=json.loads(frame[len('BEZZ_ROUTE_V2 '):],object_pairs_hook=strict)
+    if not isinstance(obj,dict) or set(obj)!={'tier','reason','effort'} or any(type(v) is not str for v in obj.values()):
+        raise ValueError('Invalid model escalation fields.')
+    tier,reason,effort=(obj[k] for k in ('tier','reason','effort'))
+    if tier not in ('terra','sol','astra') or reason not in REASONS or effort not in REGISTRY[tier].efforts:
+        raise ValueError('Invalid escalation tier, reason or effort.')
+    return tier,reason,effort
+
+def route_request(text):
+    decision=route_decision(text)
+    return decision[0] if decision else None
 
 def public_history(history):
     for t in history:
@@ -61,11 +80,12 @@ def make_prompt(question, history, tiers, *, worker=False):
           'No native tools, no external access. Do not invent personal facts or claim actions. '
           'For an ordinary answer only, begin with the exact marker BEZZ_ANSWER_V1 followed by one space, then the answer. Never wrap tool or route frames. ')
     if worker:
-        base+='You are the final answering model. Answer directly; never emit BEZZ_ROUTE_V1. '
+        base+='You are the final answering model. Answer directly; never emit BEZZ_ROUTE_V1 or BEZZ_ROUTE_V2. '
     else:
         base+='Respond directly if sufficient. Do not route simply because the topic is technical. '
         if tiers:
-            base+='If a materially stronger model is required for accuracy or complexity, emit ONLY BEZZ_ROUTE_V1 {"tier":"sol"} using one allowed tier: '+', '.join(tiers)+'. Terra for moderate tasks; Sol for difficult multi-constraint reasoning; Astra only for exceptional depth when allowed. No further delegation. '
+            example=json.dumps({'tier':tiers[0],'reason':'complex_reasoning','effort':DEFAULT_EFFORT[tiers[0]]},separators=(',',':'))
+            base+='If a materially stronger model is required, emit ONLY BEZZ_ROUTE_V2 '+example+'. Choose the least costly sufficient tier, not the highest permitted. Allowed tiers (relative Standard cost weight and effort options): '+ '; '.join(f'{t}: {REGISTRY[t].purpose}, weight {REGISTRY[t].weight}, effort {",".join(REGISTRY[t].efforts)}' for t in tiers)+'. Allowed reasons: '+', '.join(REASONS)+'. Use the lowest sufficient effort. Simple explanations, summaries, translations, routine study and business questions should normally be answered directly. No further delegation. '
     base+=' '.join(instructions(NUMERIC_TOOLS).splitlines())
     def render(turns):
         return base+' Context and current request (JSON): '+json.dumps({'history':[{'user':t['question'],'assistant':t['answer']} for t in turns],'request':question},ensure_ascii=False,separators=(',',':'))
@@ -91,6 +111,8 @@ class Core:
             db.execute('''CREATE TABLE IF NOT EXISTS bezz_session_policy(session_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE, cloud INTEGER NOT NULL CHECK(cloud IN (0,1)), tier TEXT NOT NULL CHECK(tier IN ('luna','terra','sol','astra')), public_after INTEGER NOT NULL DEFAULT 0)''')
             db.execute('''CREATE TABLE IF NOT EXISTS bezz_settings(id INTEGER PRIMARY KEY CHECK(id=1), active_session TEXT)''')
             db.execute('INSERT OR IGNORE INTO bezz_settings(id) VALUES(1)')
+            db.execute('CREATE TABLE IF NOT EXISTS bezz_router_settings(id INTEGER PRIMARY KEY CHECK(id=1), weighted_limit INTEGER NOT NULL DEFAULT 0)')
+            db.execute('INSERT OR IGNORE INTO bezz_router_settings(id) VALUES(1)')
     def new(self,title='New conversation',private=False):
         key=self.memory.create(title,private)
         self.resume(key)
@@ -127,8 +149,17 @@ class Core:
             db.execute('UPDATE bezz_session_policy SET public_after=? WHERE session_id=?',(last,key))
     def budget(self):
         result=self.policy.snapshot()
-        result['scope']='BezzBrainOS and imported PersonalAIOS web attempts, local calendar day; not official Plus quota. Threshold checked before each call.'
+        with self.memory.connect() as db:
+            limit=db.execute('SELECT weighted_limit FROM bezz_router_settings WHERE id=1').fetchone()[0]
+        w=weighted_today(self.memory)
+        result.update(weighted_units=w['units'],weighted_limit=limit,weighted_unknown_runs=w['unknown_runs'],weighted_unmapped_runs=w['unmapped_runs'])
+        result['allowed']=result['allowed'] and (not limit or w['units']<limit)
+        result['scope']='BezzBrainOS and imported PersonalAIOS web attempts, local calendar day; raw and weighted proxy, not official Plus quota. Thresholds checked before each call and may be exceeded by the final call.'
         return result
+    def set_weighted_budget(self,limit):
+        if type(limit) is not int or not 0<=limit<=1_000_000_000:raise ValueError("Weighted threshold must be 0..1000000000 (0 disables).")
+        with self.memory.connect() as db:
+            db.execute("UPDATE bezz_router_settings SET weighted_limit=? WHERE id=1",(limit,))
     def set_budget(self,calls,tokens):
         # Session consent is separate. Legacy local_only remains a global hard stop.
         current=self.policy.get();current.update(daily_calls=calls,daily_tokens=tokens)
@@ -166,7 +197,7 @@ class Core:
             text='Estratti locali (non sintesi):\n'+'\n\n'.join(f'[{s["label"]}] {s["title"]}\n{s["content"]}' for s in sources)
             return self._record_local(key,question,text,started,sources=sources)
         return None
-    def _call(self,model,prompt):
+    def _call(self,model,prompt,effort="default"):
         if not self.budget()['allowed']:
             raise Blocked('Cloud budget reached or global Local Only enabled. No further cloud call.')
         # A local executable/configuration failure before reservation is not a provider attempt.
@@ -174,7 +205,7 @@ class Core:
         if check:check()
         run=uuid.uuid4().hex;start=time.monotonic();self.ledger.begin(run,'cloud',model,'bezz-model')
         try:
-            reply=self.adapter(model,prompt)
+            reply=self.adapter(model,prompt,effort=effort) if effort!="default" else self.adapter(model,prompt)
         except KeyboardInterrupt:
             self.ledger.finish(run,'interrupted',time.monotonic()-start)
             raise
@@ -203,17 +234,22 @@ class Core:
             raise Blocked('Explicitly confidential content or credential markers are not accepted by this release.')
         max_tier=list(MODELS).index(policy['tier']);tiers=[] if share_current else list(MODELS)[1:max_tier+1]
         prompt,omitted=make_prompt(question,history,tiers)
-        model=MODELS['luna'];calls=[model];raw=self._call(model,prompt)
-        tier=route_request(raw)
-        if tier:
+        model=MODELS['luna'];calls=[model]
+        choose=getattr(self.adapter,'choose_effort',lambda m,e:'default')
+        efforts=[choose(model,DEFAULT_EFFORT['luna'])]
+        raw=self._call(model,prompt,efforts[0]);decision=route_decision(raw)
+        reason='direct_answer'
+        if decision:
+            tier,reason,requested_effort=decision
             if tier not in tiers:raise Blocked('Model escalation outside authorized tier; no second call.')
             # Escalation can reuse the same local transcript but never an invented task or model-selected context.
             worker_prompt,omitted=make_prompt(question,history,[],worker=True)
-            model=MODELS[tier];raw=self._call(model,worker_prompt);calls.append(model)
+            model=MODELS[tier];efforts.append(choose(model,requested_effort));raw=self._call(model,worker_prompt,efforts[-1]);calls.append(model)
             if route_request(raw):raise Blocked('Second escalation refused; no third call.')
         proposal=parse_proposal(raw,NUMERIC_TOOLS)
         if proposal:
             tool,request=proposal
+            if not decision:reason='semantic_tool'
             result=numeric_answer(request)
             if result is None:raise InvalidProposal('No deterministic result.')
             answer=interpreted_label(tool,request,model.split('/')[-1])+'\n\n'+render_result(request,result)
@@ -223,4 +259,4 @@ class Core:
             if not answer or len(answer)>32000:raise ValueError('Invalid response length.')
         seconds=time.monotonic()-start
         self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud')
-        return TurnResult(answer,model,seconds,tuple(calls),omitted)
+        return TurnResult(answer,model,seconds,tuple(calls),omitted,route_reason=reason,efforts=tuple(efforts))
