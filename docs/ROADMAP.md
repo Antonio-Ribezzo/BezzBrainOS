@@ -6,9 +6,9 @@ The project targets general-purpose personal intelligence, low-friction access, 
 |---|---|---|
 | v0.13.0 | Quota-First Core, migration, first terminal, basic per-prompt routing | Windows acceptance for core and ordinary responses; simulated escalation |
 | v0.13.2 | Streaming race hardening and diagnostics | Windows tests and live streaming confirmed |
-| v0.13.1 | Live preview, Git foundation, documentation | Implemented; live Windows validation pending |
-| v0.14 | Intelligent Model Router: cost-aware escalation, model catalog, optional reasoning variants | Implemented; Windows and real escalation validation pending |
-| v0.15 | Shared Context & Token Optimization | Planned |
+| v0.13.1 | Live preview, Git foundation, documentation | Superseded by v0.13.2; repository published |
+| v0.14 | Intelligent Model Router: cost-aware escalation, model catalog, optional reasoning variants | 114 Windows tests passed; published; live escalation/variants pending; context misreference found |
+| v0.15 | Shared Context & Token Optimization | Deterministic context selection implemented; 130 Linux tests passed, live validation pending |
 | v0.16 | Terminal Edition: richer formatting and interaction | Planned (basic streaming advanced to v0.13.1) |
 | v0.17 | VS Code extension and authorized coding integration | Planned |
 | v0.18 | Adaptive Quota Manager | Planned |

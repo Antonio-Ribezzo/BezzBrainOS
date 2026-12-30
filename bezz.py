@@ -62,7 +62,7 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    heading('BezzBrainOS v0.14.0 | Quota-First Core')
+    heading('BezzBrainOS v0.15.0 | Quota-First Core')
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
     out(f'Max model tier: {p["tier"]} | Daily budget: {b["calls_started"]}/{b["daily_calls"]} attempts, {b["budget_tokens"]}/{b["daily_tokens"]} estimated tokens')
     out('Python ready | SQLite ready | Local LLM not required | No HTTP server')
@@ -120,7 +120,8 @@ def render(result,preview=None):
     heading(result.model + f' | {result.seconds:.2f}s | {len(result.calls)} cloud call(s)')
     if len(result.calls)>1:out('Route: '+' -> '.join(result.calls))
     if result.calls:out('Decision: '+result.route_reason+' | requested variant(s): '+', '.join(result.efforts))
-    if result.omitted_turns:out(f'Context: {result.omitted_turns} older turns omitted by context budget.')
+    if result.calls:out(f'Context: {result.context_mode} | {result.included_turns} included | {result.omitted_turns} omitted | {result.clipped_turns} excerpted | prompt chars: '+', '.join(map(str,result.prompt_chars)))
+    if result.clipped_turns:out('Context warning: newest answer excerpted; full transcript remains local.')
     if not shown:out(result.text)
 
 def command(core,key,line,preview=None):

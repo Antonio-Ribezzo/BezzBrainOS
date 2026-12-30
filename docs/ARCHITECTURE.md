@@ -9,9 +9,9 @@ General-purpose personal assistant. Coding is a specialized skill, not the ident
 1. `bezz.py` owns CLI rendering and commands; `core.py` owns sessions and dispatch.
 2. `execution_engine.py` and `semantic_tools.py` implement deterministic and validated read-only operations.
 3. `cloud_policy.py` and session-specific consent block unauthorized calls; `usage_ledger.py` records attempts and observed counters.
-4. `core.py` builds a bounded context from eligible history (last eight turns, up to 12,000 prompt characters). Model choice is evaluated on each prompt, never pinned to a chat.
+4. `core.py` first checks the entire eligible history for cloud authorization, then `context_optimizer.py` selects a bounded subset: the newest turn, plus relevant older turns or a bounded recent window for broad requests. Up to eight turns selected, 64 recent eligible turns searched lexically, and 12,000 serialized prompt characters per call. The same context selection is reused for escalation. Model choice is evaluated on each prompt, never pinned to a chat.
 5. `model_adapter.py` invokes the native OpenCode executable with a dedicated deny-all agent. `cloud-workspace` is a tracked template; the CLI copies exactly two configuration files into a temporary workspace outside Git working trees. Runtime checks compare pinned hashes. The user must verify supported authentication separately. Global OpenCode configuration is not controlled by this application.
-6. Luna answers directly, requests a numeric tool, or emits a single allowed escalation to Terra, Sol or Astra. Worker receives original request and eligible history; no third inference. Final export validates the session, exact prompt, agent, model and response.
+6. Luna answers directly, requests a numeric tool, or emits a single allowed escalation to Terra, Sol or Astra. Worker receives the original request and the same selected eligible context; no third inference. Final export validates the session, exact prompt, agent, model and response.
 7. `streaming.py` and `live_events.py` observe only text events matched to the active CLI session/message, and never issue model prompts. An ordinary-answer marker gates display. Terminal output is provisional; the verified final answer is the sole source of truth. If the event stream is unavailable or partial, final output remains available without retry. A failure/cancelled request does not save a completed turn.
 8. SQLite owns sessions, memory, knowledge and usage. Imported data is an independent snapshot of PersonalAIOS, not a synchronization mechanism.
 
@@ -27,3 +27,7 @@ General-purpose personal assistant. Coding is a specialized skill, not the ident
 ## v0.14 model routing
 
 The session is still provider-independent. The model registry and structured escalation contract are described in [MODEL-ROUTING.md](MODEL-ROUTING.md). A local additive `bezz_router_settings` table stores the optional weighted threshold; the execution ledger remains the source of usage counters. The controller checks both budgets before each invocation. No new provider session owns history, and no new native tool permissions are granted.
+
+## v0.15 context optimization
+
+See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md). The latest exchange is labeled separately and adjacent to the current request. The selection is deterministic and does not summarize via a model, alter stored turns, expand cloud permissions or guarantee complete semantic recall. Private memory/document retrieval is unchanged.

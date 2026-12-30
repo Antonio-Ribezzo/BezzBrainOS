@@ -2,9 +2,9 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Update to v0.14.0
+## Update to v0.15.0
 
-Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (114 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
+Exit via `/exit`. Back up `data/` independently, then extract the update over the BezzBrainOS folder. Do not run `--migrate` or `--init` again. Run `python -B -m unittest -q` (130 tests expected) and `bezz.cmd --status`; then start `bezz.cmd`.
 
 ## Streaming
 
@@ -26,3 +26,7 @@ The observer waits up to three seconds for a first frame, and keeps up to 128 ea
 ## Cost-aware routing
 
 See [MODEL-ROUTING.md](MODEL-ROUTING.md). `/models` lists the versioned model catalog, `/usage` includes a local weighted proxy, `/weighted-budget N` sets a daily proxy threshold (0 disables it). The original raw attempt/token budget and session maximum tier still apply. The experimental `--adaptive-effort` flag requests catalog variants; normal startup retains provider defaults until real compatibility is established. No new consent or migration is required because no new data classes are transmitted.
+
+## Context diagnostics (v0.15)
+
+Every completed cloud turn shows `Context: MODE | N included | M omitted | K excerpted | prompt chars: ...`. Counts refer to completed exchanges inside the eligible public context window, not all conversations or turns before a public boundary. A generic follow-up uses the most recent exchange by default; explicit topic words can retrieve older matching exchanges. An older topic might not be retrieved on paraphrase, or beyond the 64-turn search window. If important details are missing, specify the subject or restate the necessary detail; do not assume the model has the full transcript. Use `/history` to view the recent stored exchanges. An excerpt warning indicates that the most recent answer was not sent in full. Full stored history is not changed. The `prompt chars` figures describe the serialized local prompts (one value per actual model call), not tokens or subscription usage. See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md).
