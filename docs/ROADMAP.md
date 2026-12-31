@@ -11,7 +11,7 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.15 | Shared Context & Token Optimization | 130 Windows tests passed; live context regression corrected; committed and pushed (user report) |
 | v0.16 | Terminal Edition: richer formatting and interaction | 147 Linux tests; Windows tests/acceptance and commit/push reported by maintainer |
 | v0.16.1 | Open-source publication preparation and cross-platform setup, native CLI discovery, multi-OS CI | Implemented; 160 Linux tests; macOS, updated Windows and CI acceptance pending; public repository and tag confirmed by maintainer; CI pending |
-| v0.16.2 | Brand integration and modular package layout | Implemented; Windows and CI acceptance pending |
+| v0.16.2 | Application artwork and modular package layout | Implemented; Windows and CI acceptance pending |
 | v0.17 | VS Code extension and authorized coding integration | Planned |
 | v0.18 | Adaptive Quota Manager | Planned |
 | v0.19 | Personal Memory & Knowledge Evolution | Planned |

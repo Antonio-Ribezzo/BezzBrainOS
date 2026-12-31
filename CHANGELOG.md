@@ -1,12 +1,12 @@
 # Changelog
 
-## v0.16.2 — Brand Integration & Repository Structure
+## v0.16.2 — Application Artwork & Repository Structure
 
 - Preserve the three supplied BEZZ WebP originals; use the logo in README and the converted ICO in newly created Windows shortcuts.
 - Move Python implementation into responsibility-based subpackages, tests into `tests/`, and the benchmark into `benchmarks/`.
 - Preserve launcher commands, runtime data paths, and compatibility entry points.
 - CI runs on branch pushes, pull requests and manual dispatch, not tag pushes.
-- Document brand terms and the project layout.
+- Document artwork usage terms and the project layout.
 
 ## v0.16.1 — Open Source & Cross-Platform Setup
 

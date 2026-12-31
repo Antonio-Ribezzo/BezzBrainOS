@@ -4,6 +4,6 @@ BezzBrainOS is an early-stage, general-purpose personal assistant. Read [archite
 
 Do not submit private conversations, credentials, personal SQLite stores, work/client code or real provider logs. Review the staged diff and use reproducible synthetic examples. Security concerns should follow [SECURITY.md](SECURITY.md). By submitting contributions, you agree to license your contributions under the project's [MIT license](LICENSE); ensure you have the rights to do so. Third-party dependencies and their licenses remain independent.
 
-## Source layout and brand
+## Source layout and application artwork
 
-Use the [package layout](docs/PROJECT-STRUCTURE.md) for new modules and tests. Do not edit or replace the supplied [BEZZ brand assets](assets/brand/README.md) without maintainer approval.
+Use the [package layout](docs/PROJECT-STRUCTURE.md) for new modules and tests. Do not edit or replace the supplied [application artwork](assets/brand/README.md) without maintainer approval.

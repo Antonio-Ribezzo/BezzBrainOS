@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/sfondo.webp">
-    <img alt="BEZZ logo" src="assets/brand/BEZZ-favicon.webp" width="180">
+    <img alt="BezzBrainOS logo" src="assets/brand/BEZZ-favicon.webp" width="180">
   </picture>
 </p>
 
@@ -9,13 +9,13 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.16.2 — Brand Integration & Repository Structure.
+**Current release:** v0.16.2 — Application Artwork & Repository Structure.
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
 ## Quick start
 
-BezzBrainOS is an early-stage open-source project, with software licensed under [MIT](LICENSE). The supplied BEZZ brand artwork has [separate terms](assets/brand/LICENSE). The core requires Python 3.12+; cloud inference requires a compatible native OpenCode CLI and your own supported provider authentication. No local model or HTTP server is required. See the [complete installation guide](docs/INSTALLATION.md) for all platforms, provider setup, local data and migration.
+BezzBrainOS is an early-stage open-source project, with software licensed under [MIT](LICENSE). The application artwork has [separate terms](assets/brand/LICENSE). The core requires Python 3.12+; cloud inference requires a compatible native OpenCode CLI and your own supported provider authentication. No local model or HTTP server is required. See the [complete installation guide](docs/INSTALLATION.md) for all platforms, provider setup, local data and migration.
 
 ```sh
 git clone https://github.com/Antonio-Ribezzo/BezzBrainOS.git
@@ -48,7 +48,7 @@ On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `-
 
 - [Installation on Windows, macOS and Linux](docs/INSTALLATION.md)
 - [Repository layout](docs/PROJECT-STRUCTURE.md)
-- [Brand assets](assets/brand/README.md)
+- [Application artwork](assets/brand/README.md)
 - [Architecture and design boundaries](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Setup and operator reference](docs/USER-GUIDE.md)

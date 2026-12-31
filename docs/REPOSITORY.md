@@ -1,6 +1,6 @@
 # Public repository workflow
 
-The repository is public; software is distributed under the [MIT license](../LICENSE), and [brand artwork](../assets/brand/LICENSE) has separate terms. The repository is for source code, tests, credential-free configuration templates, documentation and reproducible synthetic benchmarks. It is not a personal memory backup. Keep `data/`, SQLite files and sidecars, recovery records, logs, exports, personal documents, employer/client source, model weights, secrets and authentication stores local. `.gitignore` is a safety net, not a secret detector. Review each staged change before committing.
+The repository is public; software is distributed under the [MIT license](../LICENSE), and [application artwork](../assets/brand/LICENSE) has separate terms. The repository is for source code, tests, credential-free configuration templates, documentation and reproducible synthetic benchmarks. It is not a personal memory backup. Keep `data/`, SQLite files and sidecars, recovery records, logs, exports, personal documents, employer/client source, model weights, secrets and authentication stores local. `.gitignore` is a safety net, not a secret detector. Review each staged change before committing.
 
 ## Historical pre-publication audit (v0.16.1)
 

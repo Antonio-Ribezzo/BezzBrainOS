@@ -12,7 +12,7 @@ BezzBrainOS/
 │   └── ui/            # Optional terminal presentation and input
 ├── tests/             # Unit and integration tests
 ├── benchmarks/        # Offline, reproducible benchmark code
-├── assets/brand/      # Original BEZZ artwork and icon
+├── assets/brand/      # Application artwork and icon
 ├── cloud-workspace/   # Pinned credential-free provider configuration template
 ├── docs/              # Architecture, guides and release history
 ├── .github/workflows/ # Multi-platform CI
