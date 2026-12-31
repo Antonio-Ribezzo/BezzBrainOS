@@ -9,7 +9,7 @@ function launchSpec(root, platform=process.platform) {
   if (typeof root !== 'string' || !path.isAbsolute(root)) throw Error('Select a trusted BezzBrainOS installation first.');
   if (!fs.existsSync(path.join(root,'bezzbrainos','ide_bridge.py'))) throw Error('Select a BezzBrainOS v0.17+ installation.');
   const venv = platform === 'win32' ? path.join(root,'.venv','Scripts','python.exe') : path.join(root,'.venv','bin','python');
-  return {exe:fs.existsSync(venv)?venv:(platform==='win32'?'python':'python3'), args:['-B','-m','bezzbrainos.ide_bridge'], cwd:root};
+  return {exe:fs.existsSync(venv)?venv:(platform==='win32'?'python':'python3'), args:['-B','-u','-m','bezzbrainos.ide_bridge'], cwd:root};
 }
 
 function runBridge(root, request, onPreview=()=>{}, spawnFn=spawn) {
@@ -20,7 +20,7 @@ function runBridge(root, request, onPreview=()=>{}, spawnFn=spawn) {
   env.PYTHONNOUSERSITE='1';
   const child = spawnFn(spec.exe,spec.args,{cwd:spec.cwd,env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
   const decoder = new StringDecoder('utf8');
-  let buffer='', final=null, failure=null, stopped=false, size=0;
+  let buffer='', final=null, failure=null, failureCode=null, stopped=false, size=0;
   const cancel = () => {
     if(stopped) return;
     stopped=true;
@@ -46,7 +46,7 @@ function runBridge(root, request, onPreview=()=>{}, spawnFn=spawn) {
         if(event.type==='preview' && !final && typeof event.text==='string' && typeof event.model==='string'){
           if(!stopped)onPreview(event);
         }else if(event.type==='result' && !final){ final=event; }
-        else if(event.type==='error'){ failure=typeof event.message==='string'?event.message:'Bridge failed.'; }
+        else if(event.type==='error'){ failure=typeof event.message==='string'?event.message:'Bridge failed.'; failureCode=event.code==='context_boundary_required'?event.code:null; }
         else{failure='Unexpected bridge event.';cancel();return;}
       }
     }
@@ -54,7 +54,7 @@ function runBridge(root, request, onPreview=()=>{}, spawnFn=spawn) {
     child.on('close',code=>{
       clearTimeout(timer);consume(decoder.end());
       if(code===0 && final && !failure && !buffer.trim())resolve(final.data);
-      else reject(Error(failure||'Bridge ended without a verified result. Check history before retrying.'));
+      else {const e=Error(failure||'Bridge ended without a verified result. Check history before retrying.');if(failureCode)e.code=failureCode;reject(e);}
     });
     child.stdin.write(JSON.stringify(request)+'\n','utf8');
   });

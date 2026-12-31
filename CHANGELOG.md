@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.17.5 — Streaming Reliability & Chat Icon
+
+- Accept whitespace-delimited ordinary answer markers without exposing route or tool frames. Use unbuffered Python stdio and retain the IDE webview context when hidden.
+- Show bounded, metadata-only live preview diagnostics after a cloud response; retain the verified final-only fallback with no automatic retry.
+- Reuse the theme-aware Activity Bar icon in the chat header. Preserve original application artwork.
+- Keep isolated prompts compatible with the native provider prefix check.
+
+## v0.17.4 — Public Context Isolation
+
+- Exclude the entire prefix through the last non-reusable turn from automatic cloud context, keeping the later authorized segment. Permit clearly standalone public topics after a gap; reject ambiguous or explicitly older-context requests when isolation applies.
+- Keep one-time code sharing, private sessions, current-prompt screening, budgets and manual public boundaries unchanged. No automatic reauthorization, migration or extra inference.
+- Restore failed ordinary drafts, remove pending placeholders and expose a confirmed reset action for typed context errors in the IDE. No automatic resubmission.
+
+## v0.17.3 — Markdown Chat & Improved UX
+
+- Render completed assistant messages with a bounded, local DOM-only Markdown subset: headings, emphasis, lists, tables, quotes and fenced code.
+- Add basic theme-aware lexical code coloring and a local Copy button. Keep live previews literal until verified.
+- Collapse exact known selected-code request envelopes to the user task, with the full saved request available on demand. No prompt, history, core or approval policy changes.
+- Add offline renderer, clipboard and webview regression tests; document local VSIX packaging.
+
 ## v0.17.2 — Sidebar Approval Panel
 
 - Add Review diff, Apply and Discard controls with selected-region line counts and feedback directly in the IDE sidebar.

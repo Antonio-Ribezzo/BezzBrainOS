@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile, unittest, json, sqlite3, shutil, subprocess
 from unittest.mock import patch
-from bezzbrainos.runtime.core import Core, Blocked, make_prompt, route_request, PYTHON
+from bezzbrainos.runtime.core import Core, Blocked, ContextBoundaryRequired, make_prompt, route_request, PYTHON
 from bezzbrainos.providers.model_adapter import MODELS, Response, ModelFailure, OpenCodeAdapter
 from bezzbrainos.storage.migration import copy_legacy, exclusive_runtime
 from bezzbrainos.storage.memory import Memory
@@ -69,12 +69,13 @@ class CoreTests(unittest.TestCase):
     def test_personal_data_local_and_no_provider(self):
         self.authorize();self.core.personal.add('goals','Fictional private plan','restricted')
         self.assertIn('Fictional private plan',self.ask('List my saved goals').text)
+        # Local memory retrieval may permanently lock the session; isolation must not unlock it.
         with self.assertRaises(Blocked):self.ask('Explain MVC.')
         self.assertEqual(self.models(),[])
     def test_public_boundary_retains_history_but_excludes_prior_legacy_turns(self):
         self.core.memory.append(self.key,'Old private prompt','OLD_PRIVATE_MARKER','local',PYTHON,0)
         self.authorize()
-        with self.assertRaises(Blocked):self.ask('Explain MVC.')
+        with self.assertRaises(ContextBoundaryRequired):self.ask('Continue.')
         self.core.public_boundary(self.key,confirmed=True);self.ask('Explain MVC.')
         self.assertNotIn('OLD_PRIVATE_MARKER',self.adapter.calls[0][1]);self.assertEqual(len(self.core.memory.history(self.key)),2)
     def test_old_cloud_turns_not_automatically_reauthorized(self):

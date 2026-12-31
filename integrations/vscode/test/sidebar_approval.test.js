@@ -10,13 +10,13 @@ const root=path.resolve(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'extension.js'),'utf8');
 const uri=s=>({scheme:s.startsWith('file:')?'file':'bezzbrainos-preview',toString:()=>s});
 function fixture(t){
-  const messages=[],commands=[],registered=new Map(),events={};let host,edits=0,confirmations=0,choice='Apply replacement',active;
+  const messages=[],commands=[],registered=new Map(),events={},clipboard=[];let host,edits=0,confirmations=0,choice='Apply replacement',active;
   const original='def f():\n    return 1';const after='def f():\n    """Return one."""\n    return 1';
   const d={uri:uri('file:///demo.py'),fileName:path.join('demo','pricing.py'),version:1,isClosed:false,text:original,getText(){return this.text;}};
   const range={start:{line:0,character:0},end:{line:1,character:12}};
   const editor={document:d,selection:{...range,isEmpty:false},selections:[range],edit:async fn=>{edits++;fn({replace:(r,value)=>{assert.deepEqual(r,range);d.text=value;d.version++;}});events.change({document:d});return true;}};
   const dispose=()=>({dispose(){}});
-  const vscode={Range:function(start,end){this.start=start;this.end=end;},Uri:{parse:uri,joinPath:(a,b)=>a+'/'+b},workspace:{isTrusted:true,registerTextDocumentContentProvider:dispose,onDidChangeTextDocument:fn=>{events.change=fn;return dispose();},onDidCloseTextDocument:fn=>{events.close=fn;return dispose();}},window:{activeTextEditor:editor,tabGroups:{activeTabGroup:{get activeTab(){return {input:active};}}},registerWebviewViewProvider:(id,p)=>{host=p;return dispose();},showWarningMessage:async msg=>{if(msg.startsWith('Send this'))return 'Send selected text';confirmations++;return choice;},showInputBox:async()=> 'Add docstring',showTextDocument:async()=>editor,showInformationMessage(){},showWarningMessageLog:[]},commands:{registerCommand:(id,fn)=>{registered.set(id,fn);return dispose();},executeCommand:async(cmd,a,b)=>{commands.push(cmd);if(cmd==='vscode.diff')active={original:a,modified:b};}}};
+  const vscode={env:{clipboard:{writeText:async text=>clipboard.push(text)}},Range:function(start,end){this.start=start;this.end=end;},Uri:{parse:uri,joinPath:(a,b)=>a+'/'+b},workspace:{isTrusted:true,registerTextDocumentContentProvider:dispose,onDidChangeTextDocument:fn=>{events.change=fn;return dispose();},onDidCloseTextDocument:fn=>{events.close=fn;return dispose();}},window:{activeTextEditor:editor,tabGroups:{activeTabGroup:{get activeTab(){return {input:active};}}},registerWebviewViewProvider:(id,p)=>{host=p;return dispose();},showWarningMessage:async msg=>{if(msg.startsWith('Send this'))return 'Send selected text';confirmations++;return choice;},showInputBox:async()=> 'Add docstring',showTextDocument:async()=>editor,showInformationMessage(){},showWarningMessageLog:[]},commands:{registerCommand:(id,fn)=>{registered.set(id,fn);return dispose();},executeCommand:async(cmd,a,b)=>{commands.push(cmd);if(cmd==='vscode.diff')active={original:a,modified:b};}}};
   const req=createRequire(path.join(root,'extension.js'));const mod={exports:{}};
   vm.runInNewContext(source,{require:id=>id==='vscode'?vscode:req(id),module:mod,setTimeout,clearTimeout});
   mod.exports.activate({globalState:{get:()=>'/trusted/core'},extensionUri:'extension',subscriptions:[]});
@@ -25,7 +25,7 @@ function fixture(t){
   const proposal=(id='p1',now=Date.now())=>({...createProposal(capture(d,range),after,now),id,a:uri('bezzbrainos-preview:'+id+'/original'),b:uri('bezzbrainos-preview:'+id+'/proposed')});
   const set=(id,now)=>{const p=proposal(id,now);host.setProposal(p);active={original:p.a,modified:p.b};return p;};
   const panel=()=>messages.filter(m=>m.type==='pending_edit').at(-1)?.proposal;
-  return {host,d,range,original,after,editor,events,commands,registered,messages,panel,set,proposal,counts:()=>[confirmations,edits],choice:v=>choice=v,active:v=>active=v,vscode};
+  return {host,d,range,original,after,editor,events,commands,registered,messages,clipboard,panel,set,proposal,counts:()=>[confirmations,edits],choice:v=>choice=v,active:v=>active=v,vscode};
 }
 test('line counts include docstring insertion and bound large inputs',()=>{
   assert.deepEqual(lineSummary('a\nb','a\nx\nb'),{added:1,removed:0,originalLines:2,proposedLines:3});
@@ -47,7 +47,7 @@ test('busy host and untrusted workspace cannot apply pending proposal',async t=>
 function webview(){
   const elements=new Map(),messages=[];let receive;
   const by=id=>{if(!elements.has(id))elements.set(id,{textContent:'',disabled:false,hidden:false,append(){},replaceChildren(){},scrollHeight:300,scrollTop:0});return elements.get(id);};
-  vm.runInNewContext(fs.readFileSync(path.join(root,'media','chat.js'),'utf8'),{acquireVsCodeApi:()=>({postMessage:m=>messages.push(m)}),document:{getElementById:by,createElement:()=>({append(){}})},window:{addEventListener:(event,fn)=>receive=fn}});
+  vm.runInNewContext(fs.readFileSync(path.join(root,'media','chat.js'),'utf8'),{BezzMarkdown:require('../media/markdown'),acquireVsCodeApi:()=>({postMessage:m=>messages.push(m)}),document:{getElementById:by,createElement:()=>({append(){}})},window:{addEventListener:(event,fn)=>receive=fn}});
   return {by,messages,receive:m=>receive({data:m})};
 }
 test('webview renders pending metadata, sends identified actions, clears and disables controls',()=>{
@@ -59,3 +59,16 @@ test('webview renders pending metadata, sends identified actions, clears and dis
   w.receive({type:'edit_feedback',text:'Discarded'});assert.equal(w.by('edit-feedback').textContent,'Discarded');
 });
 test('webview scrolls transcript not full view on streaming updates',()=>{const w=webview();w.receive({type:'preview',model:'luna',text:'live'});assert.equal(w.by('conversation-scroll').scrollTop,300);assert.equal(w.by('preview').hidden,false);});
+
+test('copy code writes only bounded explicit text, without calling the bridge',async t=>{const f=fixture(t);f.host.call=async()=>{throw Error('Unexpected inference');};await f.host.handle({op:'copy_code',text:'return 1'});assert.deepEqual(f.clipboard,['return 1']);assert.ok(f.messages.some(m=>m.type==='copy_feedback'));for(const text of [123,'x'.repeat(120001)])await assert.rejects(f.host.handle({op:'copy_code',text}),/clipboard/);assert.deepEqual(f.clipboard,['return 1']);});
+
+
+test('context reset uses explicit confirmation and never resubmits an ask',async t=>{
+  const f=fixture(t),calls=[];f.host.call=async req=>{calls.push(req);return {};};f.host.history=async()=>{};
+  f.choice(undefined);await f.host.handle({op:'boundary'});assert.equal(calls.length,0);
+  f.choice('Reset context');await f.host.handle({op:'boundary'});assert.equal(calls.length,1);assert.equal(calls[0].op,'public_boundary');assert.equal(calls[0].confirmed,true);
+});
+test('ordinary ask publishes isolated-turn metadata after refreshing history',async t=>{
+  const f=fixture(t);f.host.call=async()=>({text:'Answer',model:'luna',seconds:1,calls:['luna'],isolated_turns:2});f.host.history=async()=>{f.messages.push({type:'history'});};
+  await f.host.handle({op:'ask',question:'What is ACID?'});assert.equal(f.messages.find(m=>m.type==='pending').restoreDraft,true);assert.match(f.messages.find(m=>m.type==='context_notice').text,/2 earlier turn/);assert.ok(f.messages.findIndex(m=>m.type==='history')<f.messages.findIndex(m=>m.type==='context_notice'));
+});

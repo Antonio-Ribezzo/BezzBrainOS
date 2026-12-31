@@ -14,8 +14,12 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.16.2 | Application artwork and modular package layout | Implemented; Windows and CI acceptance pending |
 | v0.17.0 | VS Code desktop preview: shared core, chat, explicit selected-code sharing, read-only diff | Implemented; desktop/provider acceptance pending |
 | v0.17.1 | Controlled selection replacement, review and native undo | Implemented; live desktop acceptance pending |
-| v0.17.2 | Sidebar approval panel, separate transcript scrolling and lifecycle tests | Implemented; live desktop acceptance pending |
-| v0.17.x | Markdown chat, diagnostics, Git and authorized workspace retrieval | Planned |
+| v0.17.2 | Sidebar approval panel, separate transcript scrolling and lifecycle tests | Tests passed; committed and pushed (maintainer report) |
+| v0.17.3 | Markdown chat, code copy, compact selected-code transcript, local VSIX build instructions | Implemented; desktop rendering and VSIX installation pending |
+| v0.17.4 | Public context isolation and blocked-request recovery | Implemented; live acceptance pending |
+| v0.17.5 | Streaming reliability, diagnostics and chat icon | Implemented; live acceptance pending |
+| v0.17.6 | Authorized workspace retrieval and diagnostics | Planned |
+| v0.17.7 | Git and controlled validation integration | Planned |
 | v0.18 | Adaptive Quota Manager | Planned |
 | v0.19 | Personal Memory & Knowledge Evolution | Planned |
 | v0.20 | University & Learning Skills | Planned |

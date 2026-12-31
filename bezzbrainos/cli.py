@@ -59,7 +59,7 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.17.2 | Terminal & IDE'
+    title='BezzBrainOS v0.17.5 | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -120,6 +120,7 @@ def render(result,preview=None):
     lines=[label]
     if len(result.calls)>1:lines.append('Route: '+' -> '.join(result.calls))
     if result.calls:lines.append('Decision: '+result.route_reason+' | requested variant(s): '+', '.join(result.efforts))
+    if result.isolated_turns:lines.append(f'Privacy: {result.isolated_turns} earlier turns excluded; only the current public segment is eligible.')
     if result.calls:lines.append(f'Context: {result.context_mode} | {result.included_turns} included | {result.omitted_turns} omitted | {result.clipped_turns} excerpted | prompt chars: '+', '.join(map(str,result.prompt_chars)))
     if result.clipped_turns:lines.append('Context warning: newest answer excerpted; full transcript remains local.')
     if isinstance(preview,RichPreview):preview.metadata(lines)

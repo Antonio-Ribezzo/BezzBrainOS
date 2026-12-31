@@ -112,11 +112,28 @@ def main(argv=None):
             # ASCII escapes provide reliable UTF-8 transport on Windows as well.
             print(json.dumps({'type':kind,**fields},ensure_ascii=True),flush=True)
     last_preview = {}
+    preview_counts = {}
+    stream_reports = []
+    def stream_debug(report):
+        # Only bounded counters and known states; never provider text or IDs.
+        if len(stream_reports) >= 2:
+            return
+        allowed = ("subscription_ms", "event_frames", "text_frames", "matched_frames",
+                   "early_replayed", "early_dropped", "delta_updates", "marked_preview_updates")
+        safe = {k: v for k in allowed if type(v := report.get(k)) is int and 0 <= v <= 1_000_000_000}
+        for k in ("ready_event", "final_marked_answer", "final_control_frame"):
+            if type(report.get(k)) is bool:
+                safe[k] = report[k]
+        state = report.get("observer_state")
+        if state in ("starting", "receiving", "ended", "read_error", "spawn_failed"):
+            safe["observer_state"] = state
+        stream_reports.append(safe)
     def preview(model, body):
         now=time.monotonic()
         if not cancel.is_set() and now-last_preview.get(model,0)>=.05:
             last_preview[model]=now
             emit('preview',model=model,text=body)
+            preview_counts[model] = preview_counts.get(model, 0) + 1
     try:
         req,tail=read_request()
         if isinstance(req,dict) and req.get('op')=='ask':
@@ -127,9 +144,11 @@ def main(argv=None):
         with exclusive_runtime(data.parent), tempfile.TemporaryDirectory(prefix='bezz-ide-') as runtime:
             workspace=prepare_cloud_workspace(ROOT/'cloud-workspace',Path(runtime))
             adapter=OpenCodeAdapter(workspace,os.environ.get('BEZZ_OPENCODE_EXE'),
-                                    on_preview=preview,cancel_event=cancel)
+                                    on_preview=preview,on_stream_debug=stream_debug,cancel_event=cancel)
             core=Core(data,adapter)
             result=dispatch(core,req)
+            if req.get('op') == 'ask':
+                result['stream'] = {'updates': sum(preview_counts.values()), 'runs': stream_reports}
             emit('result',data=result)
         return 0
     except KeyboardInterrupt:
@@ -145,7 +164,7 @@ def main(argv=None):
             message=str(exc) if len(str(exc))<=300 else 'Invalid request.'
         else:
             message='Bridge operation failed. Check local setup and close other BezzBrainOS instances.'
-        emit('error',message=message)
+        emit('error',message=message,**({'code':exc.code} if isinstance(exc,Blocked) and getattr(exc,'code',None)=='context_boundary_required' else {}))
         return 1
 
 if __name__=='__main__':

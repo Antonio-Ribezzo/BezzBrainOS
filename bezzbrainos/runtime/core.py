@@ -15,7 +15,7 @@ from bezzbrainos.storage.usage_ledger import UsageLedger
 from bezzbrainos.providers.model_adapter import MODELS, ModelFailure
 from bezzbrainos.runtime.model_registry import REGISTRY, REASONS, DEFAULT_EFFORT, weighted_today
 from bezzbrainos.providers.streaming import final_answer
-from bezzbrainos.runtime.context_optimizer import select_context, MAX_HISTORY
+from bezzbrainos.runtime.context_optimizer import select_context, MAX_HISTORY, BROAD, FOLLOW, terms
 from bezzbrainos.runtime.orchestrator import PRIVATE, FOLLOWUP
 
 ROUTE_PREFIX='BEZZ_ROUTE_V1 '
@@ -37,9 +37,15 @@ class TurnResult:
     included_turns: int=0
     clipped_turns: int=0
     prompt_chars: tuple=()
+    isolated_turns: int=0
 
 class Blocked(ValueError):
     pass
+
+class ContextBoundaryRequired(Blocked):
+    """The request may depend on history outside the authorized public window."""
+    code = 'context_boundary_required'
+
 
 def route_decision(text):
     if not text.lstrip().startswith('BEZZ_ROUTE_V'):
@@ -69,14 +75,34 @@ def route_request(text):
     decision=route_decision(text)
     return decision[0] if decision else None
 
-def public_history(history):
-    for t in history:
-        if t['target']=='cloud' and t['model'] in MODELS.values() and t['cloud_context']=='bezz_public_cloud':
-            continue
-        if t['target']=='local' and t['cloud_context']=='public_calculation' and public_calculation(t['question'],t['answer']):
-            continue
-        raise Blocked('Prior turn is not authorized for cloud reuse. Use /public to authorize a fresh public context within this session (unless private). No hidden transfer.')
-    return history
+def reusable_turn(t):
+    return ((t['target']=='cloud' and t['model'] in MODELS.values() and t['cloud_context']=='bezz_public_cloud')
+            or (t['target']=='local' and t['cloud_context']=='public_calculation' and public_calculation(t['question'],t['answer'])))
+
+# A bounded, intentionally conservative grammar for a fresh public topic.
+# Never inspect restricted answer text to infer relevance or send it to a model.
+STANDALONE = re.compile(r"^(?:please\s+)?(?:what (?:is|are)\s+|define\s+|explain\s+|describe\s+|compare\s+|how (?:does|do)\s+|cos['’]è\s+|che cos['’]è\s+|cosa (?:è|sono)\s+|spiega(?:mi)?\s+|definisci\s+|descrivi\s+|confronta\s+|come funziona(?:no)?\s+)([^?!;:]+)[?.!]?$",re.I)
+OLD_REFERENCE = re.compile(r"\b(?:previous|earlier|above|before|prior|original|last|former|both|entire|whole|history|conversation|chat|transcript|previously|already|precedent\w*|prima|sopra|originari\w*|ultim\w*|storico|conversazione|entrambe|entrambi|inter[oa]|già|scors\w*)\b",re.I)
+REFERENCE = re.compile(r"\b(?:this|that|these|those|it|its|they|them|their|he|she|his|her|you|your|we|us|our|my|me|mine|quest\w*|quell\w*|esso|essa|essi|esse|loro|tuo|tua|tuoi|tue|suo|sua|suoi|sue|nostr\w*|mio|mia|miei|mie|lo stesso|la stessa|il codice|la funzione|the code|the function|the selection|the excerpt|il frammento|il progetto)\b",re.I)
+
+RESTRICTED_REFERENCE = re.compile(r"\b(?:selected (?:code|text|excerpt|function|region)|(?:the|this|that) (?:code|excerpt|selection|function|replacement|docstring)|codice selezionato|(?:il|questo|quel) (?:codice|frammento)|(?:la|questa|quella) (?:funzione|selezione|modifica))\b",re.I)
+
+def standalone_public_topic(question):
+    match=STANDALONE.fullmatch(question.strip())
+    return bool(match and terms(match[1]) and not (REFERENCE.search(question) or OLD_REFERENCE.search(question)
+                or BROAD.search(question) or FOLLOW.search(question) or FOLLOWUP.search(question)))
+
+def public_context_window(history, question):
+    # Cut at the last non-reusable turn, not just individual redaction: a
+    # follow-up must never resolve to an older topic across a private gap.
+    cut=0
+    for index,t in enumerate(history):
+        if not reusable_turn(t):cut=index+1
+    suffix=history[cut:]
+    if cut and (BROAD.search(question) or OLD_REFERENCE.search(question) or RESTRICTED_REFERENCE.search(question) or
+                (not suffix and not standalone_public_topic(question))):
+        raise ContextBoundaryRequired('Earlier exchanges are not authorized for cloud reuse. Ask a standalone public question, or explicitly reset the public context and restate the necessary non-sensitive details. No cloud call.')
+    return suffix,cut
 
 def prompt_prefix(tiers, *, worker=False):
     base=('BezzBrainOS current request contract. You are a general-purpose assistant for study, work, entrepreneurship and everyday life. '
@@ -94,9 +120,13 @@ def prompt_prefix(tiers, *, worker=False):
     return base+' Context and current request (JSON): '
 
 
-def prepare_prompts(question,history,tiers):
+def prepare_prompts(question,history,tiers,*,isolated=False):
     router=prompt_prefix(tiers)
     worker=prompt_prefix([],worker=True)
+    if isolated:
+        notice='Some earlier exchanges are unavailable and must not be reconstructed or assumed. Answer using only the supplied public context and current request. If these are insufficient, ask for a non-sensitive clarification. '
+        router=router.replace('BezzBrainOS current request contract. ', 'BezzBrainOS current request contract. '+notice,1)
+        worker=worker.replace('BezzBrainOS current request contract. ', 'BezzBrainOS current request contract. '+notice,1)
     # Use one selection for both calls, even if the worker has a shorter contract.
     prefixes=(router,worker) if tiers else (router,)
     try:
@@ -246,16 +276,19 @@ class Core:
         if local:return local
         if session['private'] or not policy['cloud']:
             raise Blocked('Cloud is not authorized for this session; no local LLM required or started. Enable cloud only for shareable requests.')
-        history=[] if share_current else public_history([t for t in self.memory.history(key) if t['id']>policy['public_after']])
-        # The legacy filter is deliberately conservative; local retrieval and personal data never travel automatically.
-        reason=question_block_reason(question,[]) if not history else None
-        if not share_current and (LOCAL_CONTEXT.search(question) or DATA_SHAPE.search(question) or PRIVATE.search(question) or candidates(question) or reason or len(question)>1600):
-            raise Blocked('Potentially restricted, multiline, oversized or missing context. No cloud call. Rephrase using non-sensitive information.')
+        history=[];isolated=0
+        if not share_current:
+            # Current-prompt privacy checks are independent of any history reset.
+            if LOCAL_CONTEXT.search(question) or DATA_SHAPE.search(question) or PRIVATE.search(question) or candidates(question) or len(question)>1600:
+                raise Blocked('Potentially restricted, multiline or oversized request. No cloud call. Rephrase using non-sensitive information.')
+            history,isolated=public_context_window([t for t in self.memory.history(key) if t['id']>policy['public_after']],question)
+            if not history and question_block_reason(question,[]):
+                raise Blocked('Missing public context. No cloud call. Restate the necessary non-sensitive details.')
         # A reviewed one-shot share sends only the supplied text and uses Luna; it is not permission to reuse private data.
         if share_current and (PRIVATE.search(question) or re.search(r'\b(?:sk|ghp|gho|xoxb)[-_][A-Za-z0-9_-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----',question,re.I)):
             raise Blocked('Explicitly confidential content or credential markers are not accepted by this release.')
         max_tier=list(MODELS).index(policy['tier']);tiers=[] if share_current else list(MODELS)[1:max_tier+1]
-        prompt,worker_prompt,plan=prepare_prompts(question,history,tiers)
+        prompt,worker_prompt,plan=prepare_prompts(question,history,tiers,isolated=bool(isolated))
         prompt_chars=[len(prompt)]
         model=MODELS['luna'];calls=[model]
         choose=getattr(self.adapter,'choose_effort',lambda m,e:'default')
@@ -284,4 +317,4 @@ class Core:
         check_cancelled()
         self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud')
         return TurnResult(answer,model,seconds,tuple(calls),plan.omitted,route_reason=reason,efforts=tuple(efforts),
-                          context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars))
+                          context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars),isolated_turns=isolated)

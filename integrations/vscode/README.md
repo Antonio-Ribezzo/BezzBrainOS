@@ -7,3 +7,7 @@ Requires the separate BezzBrainOS Python core; the extension does not embed mode
 This is a local development preview, not a published Marketplace extension. Cloud consent and provider limits apply. No automatic model-driven writes or command execution. Application uses the native editor and does not request a save; VS Code Auto Save settings still apply.
 
 The Activity Bar and view use a separate 24 × 24 monochrome SVG derived from the supplied brain artwork. The original application logo remains in the chat header and extension listing.
+
+Completed assistant messages support local Markdown formatting and basic code coloring, with a Copy button for code blocks. Provisional streaming stays literal. Selected-code requests show the user task with an expandable full request. HTML and external links are not active. The extension can be packaged locally as a VSIX using `npx --yes @vscode/vsce package --no-dependencies` from this directory; the trusted Python checkout remains a separate requirement.
+
+Standalone public questions can resume after one-time code sharing without resetting the conversation. Earlier restricted exchanges stay local. Ambiguous blocked requests show an explicit context-reset action and ordinary drafts are restored without resubmission.

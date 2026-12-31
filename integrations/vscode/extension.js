@@ -66,11 +66,11 @@ class Assistant {
     view.webview.options={enableScripts:true,localResourceRoots:[media]};
     const nonce=crypto.randomBytes(24).toString('base64');
     const uri=name=>view.webview.asWebviewUri(vscode.Uri.joinPath(media,name));
-    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><img src="${uri('icon.png')}" alt="BezzBrainOS"><strong>BezzBrainOS</strong></header><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button></div><div id="status" role="status" aria-live="polite"></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div></div><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
+    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><span class="chat-brand-icon" aria-hidden="true"></span><strong>BezzBrainOS</strong></header><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button></div><div id="status" role="status" aria-live="polite"></div><details id="stream-status" hidden><summary id="stream-summary"></summary><small id="stream-details"></small></details><div id="context-recovery" hidden><small>Earlier restricted context remains local. Restate any needed public details before retrying.</small><button id="recover-context" class="secondary">Reset public context…</button></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div><small id="copy-feedback" role="status" aria-live="polite"></small></div><script nonce="${nonce}" src="${uri('markdown.js')}"></script><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
     const sub=view.webview.onDidReceiveMessage(m=>this.handle(m).catch(e=>this.error(e)));
     view.onDidDispose(()=>{sub.dispose();if(this.view===view)this.view=null;});
   }
-  error(e){this.send({type:'error',text:String(e.message||e)});vscode.window.showWarningMessage('BezzBrainOS: '+String(e.message||e));}
+  error(e){this.send({type:'error',text:String(e.message||e),code:e.code==='context_boundary_required'?e.code:undefined});vscode.window.showWarningMessage('BezzBrainOS: '+String(e.message||e));}
   async call(req,preview=false){
     if(!vscode.workspace.isTrusted)throw Error('Workspace Trust required.');
     if(!this.root)throw Error('Use Setup to select your trusted core installation.');
@@ -93,6 +93,11 @@ class Assistant {
   async handle(m){
     if(!m||typeof m!=='object')return;
     if(m.op==='cancel'){if(this.run)this.run.cancel();return;}
+    if(m.op==='copy_code'){
+      if(typeof m.text!=='string'||m.text.length>120000)throw Error('Invalid or oversized clipboard text.');
+      await vscode.env.clipboard.writeText(m.text);
+      this.send({type:'copy_feedback',text:'Code copied to clipboard.'});return;
+    }
     if(m.op==='refresh'){this.send({type:'busy',value:this.busy});this.publishProposal();}
     if(['review_edit','apply_edit','discard_edit'].includes(m.op)){
       try{
@@ -127,9 +132,9 @@ class Assistant {
         await this.call({op:'consent',session:this.key,enabled:m.op==='cloud',tier,confirmed:true});if(m.op==='local')this.clearProposal();await this.history();return;
       }
       if(m.op==='ask'&&typeof m.question==='string'&&m.question.trim()&&m.question.length<=12000){
-        this.send({type:'pending',question:m.question});
+        this.send({type:'pending',question:m.question,restoreDraft:true});
         const result=await this.call({op:'ask',session:this.key,question:m.question,share_current:false,confirmed:false},true);
-        this.send({type:'answer',result});await this.history();return;
+        this.send({type:'answer',result});await this.history();if(result.isolated_turns)this.send({type:'context_notice',text:`Privacy: ${result.isolated_turns} earlier turn(s) excluded from cloud context.`});return;
       }
       throw Error('Invalid operation.');
     }finally{this.busy=false;this.send({type:'busy',value:false});}
@@ -196,7 +201,7 @@ class Assistant {
 }
 function activate(context){
   provider=new Assistant(context);
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider('bezzbrainos.chat',provider),
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider('bezzbrainos.chat',provider,{webviewOptions:{retainContextWhenHidden:true}}),
     vscode.workspace.registerTextDocumentContentProvider('bezzbrainos-preview',{provideTextDocumentContent:uri=>provider.diffs.get(uri.toString())||''}),
     vscode.commands.registerCommand('bezzbrainos.configure',()=>provider.configure().catch(e=>provider.error(e))),
     vscode.commands.registerCommand('bezzbrainos.askSelection',()=>provider.selectedCode(false).catch(e=>provider.error(e))),

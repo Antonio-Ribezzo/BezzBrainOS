@@ -6,7 +6,7 @@ A real v0.14 session changed from a distributed reservation architecture to an u
 
 ## Host-side selection
 
-1. Existing session consent, private lock, current prompt checks and `public_history()` remain authoritative. The entire eligible public window is checked before any subset is selected. Removing a turn from the prompt cannot bypass privacy checks.
+1. Existing session consent, private lock and current prompt checks remain authoritative. Since v0.17.4, `public_context_window()` excludes the prefix through the last non-reusable turn before any subset is selected. Restricted turns never enter lexical retrieval; only the contiguous authorized suffix is eligible. A conservative standalone-topic guard applies when the suffix is empty.
 2. `bezzbrainos/runtime/context_optimizer.py` always anchors the latest completed exchange in `most_recent_turn`. The current `request` follows it. A generic summary, translation or example without topic terms normally sends only this anchor. For a follow-up to a follow-up, one preceding exchange can also be selected.
 3. For topic-bearing requests, lexical matching searches the most recent 64 eligible exchanges, weighting matches in past questions more than matches in answers and downweighting repeated terms. English/Italian stop words remove generic request vocabulary. Older matches are serialized in chronological order with relative turn numbers. Broad requests (for example, summarizing the whole chat) keep a bounded recent window instead of attempting full-history summarization.
 4. The prompt may contain at most eight exchanges and at most 12,000 serialized Python characters, including the routing/worker contract. If the newest answer cannot fit, a marked head/tail excerpt is sent instead, retaining the original question. If a useful minimum excerpt cannot fit, the request is blocked rather than silently dropping the recent subject. Older turns are included whole or omitted. The Windows argument-length guard in the adapter still applies.
@@ -14,7 +14,7 @@ A real v0.14 session changed from a distributed reservation architecture to an u
 
 ## Visibility
 
-Completion diagnostics report selection mode, included, omitted and excerpted turns, and actual local prompt character count per call. `latest_focus` labels a generic follow-up; `recent_and_relevant` labels lexical selection; `broad_recent` labels the bounded recent-window strategy; `new` has no eligible prior exchange. Counts exclude history outside the authorized public boundary. The complete transcript remains in SQLite. An excerpt warning indicates incomplete source material, not a complete summary.
+Completion diagnostics report selection mode, included, omitted and excerpted turns, and actual local prompt character count per call. `latest_focus` labels a generic follow-up; `recent_and_relevant` labels lexical selection; `broad_recent` labels the bounded recent-window strategy; `new` has no eligible prior exchange. Counts exclude history outside the authorized public boundary and any isolated prefix. The separate `isolated_turns` diagnostic counts the latter. The complete transcript remains in SQLite. An excerpt warning indicates incomplete source material, not a complete summary.
 
 ## Limitations
 

@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 from bezzbrainos.cli import ROOT
 from bezzbrainos.ide_bridge import dispatch
-from bezzbrainos.runtime.core import Core, Blocked
+from bezzbrainos.runtime.core import Core, Blocked, ContextBoundaryRequired
 from bezzbrainos.providers.model_adapter import OpenCodeAdapter, Response
 from bezzbrainos.providers.streaming import run_live
 from bezzbrainos.storage.migration import exclusive_runtime
@@ -44,7 +44,8 @@ class BridgeTests(unittest.TestCase):
         dispatch(self.core,self.request(q,True,True));prompt=self.adapter.calls[-1][1]
         self.assertNotIn('Explain MVC.',prompt);self.assertIn('def add(a,b)',prompt)
         self.assertEqual(self.core.memory.history(self.key)[-1]['cloud_context'],'none')
-        with self.assertRaises(Blocked):dispatch(self.core,self.request('Explain ACID.'))
+        with self.assertRaises(ContextBoundaryRequired):dispatch(self.core,self.request('Continue.'))
+        r=dispatch(self.core,self.request('What is ACID?'));self.assertEqual(r['isolated_turns'],2);self.assertNotIn('def add(a,b)',self.adapter.calls[-1][1]);self.assertNotIn('Explain MVC.',self.adapter.calls[-1][1])
         dispatch(self.core,{'op':'public_boundary','session':self.key,'confirmed':True})
         dispatch(self.core,self.request('Explain ACID.'));self.assertNotIn('def add(a,b)',self.adapter.calls[-1][1])
     def test_private_and_global_policy(self):
@@ -77,6 +78,11 @@ class BridgeTests(unittest.TestCase):
         code,events,err=self.process(self.request('3*57?'),True)
         self.assertEqual(code,0,err);self.assertEqual(events[-1]['data']['text'],'= 171')
         self.assertEqual(self.core.memory.history(self.key)[-1]['answer'],'= 171')
+    def test_real_stdio_context_error_has_typed_recovery_code(self):
+        self.consent();dispatch(self.core,self.request('Explain this excerpt:\nFictional code',True,True))
+        code,events,_=self.process(self.request('Continue.'),True)
+        self.assertNotEqual(code,0);self.assertEqual(events[-1]['code'],'context_boundary_required')
+        self.assertEqual(len(self.core.memory.history(self.key)),1)
     def test_real_stdio_lock(self):
         with exclusive_runtime(self.data.parent):
             code,events,_=self.process({'op':'sessions'})

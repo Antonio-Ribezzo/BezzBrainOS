@@ -2,7 +2,7 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Install or update to v0.16.2
+## Install or update
 
 See the [cross-platform installation guide](INSTALLATION.md). Exit via `/exit` and back up `data/` independently before updating. Do not run `--migrate` or `--init` again. Preserve `.git/` and `data/`. The Windows launcher is `bezz.cmd`; on macOS and Linux use `./bezz` after `sh setup.sh`. Run `--status` for local checks and `--plain` for the original display. Optional UI dependencies remain isolated in `.venv`. See [Terminal Edition](TERMINAL-EDITION.md).
 
@@ -34,3 +34,7 @@ Every completed cloud turn shows `Context: MODE | N included | M omitted | K exc
 ## Optional VS Code interface
 
 See [VS Code integration](VSCODE-INTEGRATION.md) for the local development host, explicit cloud consent, shared data and selected-code previews. Close the CLI before using the IDE against the same checkout.
+
+## Public context isolation (v0.17.4)
+
+After a one-time share or local restricted turn, ask a clearly standalone public question (for example `What is ACID?`) without resetting the conversation. The core excludes the prefix through the last non-reusable exchange and later public follow-ups use only the authorized suffix. A privacy diagnostic counts excluded turns. Ambiguous follow-ups without public context and explicit older-context requests remain blocked. Use `/public` or the IDE reset action with explicit confirmation, then restate non-sensitive details if needed; neither operation authorizes old material. No automatic reauthorization or retry. This is a conservative heuristic, not a DLP or reference-resolution guarantee.

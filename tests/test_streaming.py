@@ -23,6 +23,14 @@ class StreamingTests(unittest.TestCase):
         for raw in ('','B','BEZZ_ANSWER_V1','BEZZ_ROUTE_V1 {"tier":"sol"}','PAIOS_TOOL_V1 {','BEZZ_ANSWER_V1 P','BEZZ_ANSWER_V1 PAIOS_TOOL_V1 {}','BEZZ_ANSWER_V1 BEZZ_ROUTE_V1 {}',' {"tier":"sol"}'):
             self.assertIsNone(preview_answer(raw),raw)
         self.assertEqual(preview_answer('BEZZ_ANSWER_V1 Hello world'),'Hello world')
+    def test_whitespace_delimited_marker_streams_without_exposing_controls(self):
+        for sep in (' ', '\n', '\r\n', '\t'):
+            with self.subTest(sep=sep):
+                self.assertEqual(preview_answer('BEZZ_ANSWER_V1'+sep+'Hello'), 'Hello')
+                self.assertEqual(final_answer('BEZZ_ANSWER_V1'+sep+'Hello'), 'Hello')
+                self.assertIsNone(preview_answer('BEZZ_ANSWER_V1'+sep+'BEZZ_ROUTE_V2 {}'))
+                self.assertIsNone(preview_answer('BEZZ_ANSWER_V1'+sep+'PAIOS_TOOL_V1 {}'))
+        self.assertIsNone(preview_answer('BEZZ_ANSWER_V1Extra'))
     def test_final_marker_stripped_and_plain_compatible(self):
         self.assertEqual(final_answer('BEZZ_ANSWER_V1 Hello world. '),'Hello world.')
         self.assertEqual(final_answer('Plain answer.'),'Plain answer.')

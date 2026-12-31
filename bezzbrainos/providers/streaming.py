@@ -9,7 +9,7 @@ import threading
 import time
 from bezzbrainos.providers.live_events import LiveObserver, LivePreview
 
-ANSWER_MARKER = 'BEZZ_ANSWER_V1 '
+ANSWER_MARKER = 'BEZZ_ANSWER_V1'
 CONTROL = ('BEZZ_ROUTE_V1', 'BEZZ_ROUTE_V2', 'PAIOS_TOOL_V1', 'BEZZ_ANSWER_V1')
 MAX_OUTPUT = 2_000_000
 
@@ -17,7 +17,7 @@ MAX_OUTPUT = 2_000_000
 def preview_answer(raw):
     """Return displayable marked prose, or None for incomplete/control frames."""
     raw = raw.lstrip()
-    if not raw.startswith(ANSWER_MARKER):
+    if not raw.startswith(ANSWER_MARKER) or len(raw) <= len(ANSWER_MARKER) or raw[len(ANSWER_MARKER)] not in " \t\r\n":
         return None
     body = raw[len(ANSWER_MARKER):].lstrip()
     if not body or any(p.startswith(body) or body.startswith(p) for p in CONTROL):

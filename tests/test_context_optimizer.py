@@ -147,8 +147,9 @@ class CoreContextTests(unittest.TestCase):
     def test_older_restricted_turn_is_not_bypassed_by_context_selection(self):
         self.core.memory.append(self.key,'Private facts','RESTRICTED_MARKER','local',PYTHON,0)
         self.seed()
-        with self.assertRaises(Blocked):self.core.ask(self.key,'Summarize your proposal.')
-        self.assertEqual(self.adapter.calls,[])
+        r=self.core.ask(self.key,'Summarize your proposal.')
+        self.assertEqual(r.isolated_turns,1)
+        self.assertIn('PILOT_MARKER',self.adapter.calls[-1][1]);self.assertNotIn('RESTRICTED_MARKER',self.adapter.calls[-1][1])
         self.core.public_boundary(self.key,confirmed=True)
         self.core.ask(self.key,'Explain MVC.')
         self.assertNotIn('RESTRICTED_MARKER',self.adapter.calls[-1][1]);self.assertEqual(context(self.adapter.calls[-1][1])['older_context'],[])
