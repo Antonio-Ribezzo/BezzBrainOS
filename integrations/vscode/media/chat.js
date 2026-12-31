@@ -58,8 +58,16 @@ function showProposal(p){
 for(const [id,op] of [['review-edit','review_edit'],['apply-edit','apply_edit'],['discard-edit','discard_edit']]){
   by(id).onclick=()=>{if(!busy&&proposal&&!by(id).disabled){for(const button of editButtons)by(button).disabled=true;send(op,{id:proposal.id});}};
 }
+let workspaceProposal=null;
+const workspaceButtons=['workspace-review','workspace-send','workspace-discard'];
+function syncWorkspace(){for(const id of workspaceButtons)by(id).disabled=busy||!workspaceProposal||(id==='workspace-send'&&!workspaceProposal.reviewed);}
+function showWorkspace(p){workspaceProposal=p||null;by('workspace-panel').hidden=!p;by('workspace-title').textContent=p?.kind||'Workspace context';by('workspace-files').textContent=p?p.files.map(f=>`${f.label} · ${f.lines}${f.diagnostics?' · '+f.diagnostics+' diagnostics':''}`).join('\n'):'';if(p)by('workspace-feedback').textContent='';syncWorkspace();}
+for(const [id,op] of [['workspace-review','workspace_review'],['workspace-send','workspace_send'],['workspace-discard','workspace_discard']])by(id).onclick=()=>{if(!busy&&workspaceProposal&&!by(id).disabled){for(const b of workspaceButtons)by(b).disabled=true;send(op,{id:workspaceProposal.id});}};
 for(const op of ['setup','refresh','new','local','boundary','usage'])by(op).onclick=()=>{if(['setup','refresh','new'].includes(op))resetStream();send(op);};
 by('recover-context').onclick=()=>{if(!busy&&!by('context-recovery').hidden)send('boundary');};
+by('git-review').onclick=()=>{if(!busy)send('git_review');};
+by('run-test').onclick=()=>{if(!busy)send('run_test');};
+by('workspace-auto').onclick=()=>{if(!busy)send('workspace_auto',{question:by('prompt').value});};
 by('workspace-ask').onclick=()=>{if(!busy)send('workspace_ask');};
 by('cloud').onclick=()=>send('cloud',{tier:by('tier').value});
 by('sessions').onchange=()=>{resetStream();send('select',{session:by('sessions').value});};
@@ -68,11 +76,13 @@ by('prompt').onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.prevent
 by('stop').onclick=()=>{send('cancel');status('Cancellation requested…');};
 window.addEventListener('message',({data:m})=>{
   if(m.type==='busy'){
-    busy=m.value;syncEditButtons();by('recover-context').disabled=busy||by('context-recovery').hidden;
-    for(const id of ['setup','refresh','new','local','cloud','boundary','usage','workspace-ask','sessions','tier','send'])by(id).disabled=m.value;
+    busy=m.value;syncEditButtons();syncWorkspace();by('recover-context').disabled=busy||by('context-recovery').hidden;
+    for(const id of ['setup','refresh','new','local','cloud','boundary','usage','workspace-ask','workspace-auto','git-review','run-test','sessions','tier','send'])by(id).disabled=m.value;
     if(!m.value)by('stop').disabled=true;
     renderStatus();
   }else if(m.type==='pending_edit'){showProposal(m.proposal);}
+  else if(m.type==='pending_workspace'){showWorkspace(m.proposal);}
+  else if(m.type==='workspace_feedback'){by('workspace-feedback').textContent=m.text;}
   else if(m.type==='copy_feedback'){by('copy-feedback').textContent=m.text;}
   else if(m.type==='edit_feedback'){by('edit-feedback').textContent=m.text;}
   else if(m.type==='cancellable'){by('stop').disabled=!m.value;}else if(m.type==='status'){status(m.text);}

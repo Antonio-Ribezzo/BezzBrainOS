@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.17.9 — Autonomous Context Retrieval
+
+- Add explicitly authorized, bounded local source discovery and lexical content ranking without manual file selection. Reuse one-shot reviewed cloud evidence; ordinary chat does not scan the workspace.
+
+## v0.17.8 — Git & Validation Integration
+
+- Review explicitly selected staged Git diffs through the one-use evidence panel. Launch existing workspace-scoped test tasks only after explicit local confirmation; no test output is automatically transferred.
+
+## v0.17.7 — Workspace Context UX
+
+- Show an explicit review/send/cancel panel for immutable one-shot evidence; suggest filename matches without sharing them automatically.
+
 ## v0.17.6 — Workspace Intelligence
 
 - Add an explicit Ask workspace action: bounded local filename inventory, user-selected source files, lexical excerpts with relative paths and line numbers.

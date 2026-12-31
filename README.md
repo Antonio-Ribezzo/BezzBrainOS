@@ -9,7 +9,7 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.17.6 — Workspace Intelligence (desktop preview).
+**Current release:** v0.17.9 — Autonomous Context Retrieval (desktop preview).
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
@@ -58,7 +58,7 @@ The optional local extension connects to the same core using stdio, with shared 
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.17.6.md)
+- [Current release notes](docs/releases/v0.17.9.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)

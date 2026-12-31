@@ -91,3 +91,5 @@ test('chat header reuses the theme-aware Activity Bar silhouette',()=>{
   const html=fs.readFileSync(path.join(root,'extension.js'),'utf8'),css=fs.readFileSync(path.join(root,'media/chat.css'),'utf8');
   assert.match(html,/<header><span class="chat-brand-icon"/);assert.match(css,/mask:url\("activity-brain\.svg"\)/);assert.match(css,/background-color:var\(--vscode-foreground\)/);assert.match(html,/retainContextWhenHidden:true/);
 });
+
+test('workspace panel shows metadata and sends only snapshot identifier',()=>{const w=webview();w.receive({type:'pending_workspace',proposal:{id:'demo',reviewed:true,kind:'Workspace context',files:[{label:'pricing.py',lines:'1–6'}]}});assert.equal(w.by('workspace-panel').hidden,false);assert.match(w.by('workspace-files').textContent,/pricing.py/);w.by('workspace-send').onclick();assert.equal(w.messages.at(-1).op,'workspace_send');assert.equal(w.messages.at(-1).id,'demo');assert.equal(w.messages.at(-1).question,undefined);w.receive({type:'pending_workspace',proposal:null});assert.equal(w.by('workspace-panel').hidden,true);});

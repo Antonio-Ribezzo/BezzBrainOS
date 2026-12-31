@@ -18,8 +18,10 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.17.3 | Markdown chat, code copy, compact selected-code transcript, local VSIX build instructions | Implemented; desktop rendering and VSIX installation pending |
 | v0.17.4 | Public context isolation and blocked-request recovery | Implemented; live acceptance pending |
 | v0.17.5 | Streaming reliability, diagnostics and chat icon | Committed and pushed (maintainer report); live acceptance not recorded |
-| v0.17.6 | Authorized workspace retrieval and diagnostics | Implemented; desktop acceptance pending |
-| v0.17.7 | Git and controlled validation integration | Planned |
+| v0.17.6 | Authorized workspace retrieval and diagnostics | Live two-file analysis reported by maintainer; broader acceptance pending |
+| v0.17.7 | Workspace Context UX | Implemented; desktop acceptance pending |
+| v0.17.8 | Git and controlled validation integration | Implemented; desktop acceptance pending |
+| v0.17.9 | Authorized automatic context retrieval | Implemented; desktop acceptance pending |
 | v0.18 | Adaptive Quota Manager | Planned |
 | v0.19 | Personal Memory & Knowledge Evolution | Planned |
 | v0.20 | University & Learning Skills | Planned |

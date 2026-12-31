@@ -82,4 +82,5 @@ function buildRequest(task,sources){
   if(question.length>6200||credential.test(question))throw Error('Evidence exceeds the review budget or contains possible credentials. Select fewer files or omit diagnostics.');
   return question;
 }
-module.exports={MAX_FILES,MAX_CANDIDATES,MAX_BYTES,MAX_EXCERPT,EXTENSIONS,PREFIX,relative,readSource,terms,score,excerpt,diagnostics,buildRequest};
+function safeText(value){return typeof value==='string'&&!control.test(value)&&!credential.test(value);}
+module.exports={safeText,MAX_FILES,MAX_CANDIDATES,MAX_BYTES,MAX_EXCERPT,EXTENSIONS,PREFIX,relative,readSource,terms,score,excerpt,diagnostics,buildRequest};
