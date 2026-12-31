@@ -5,10 +5,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {runBridge,launchSpec,replacement}=require('./bridge');
 const {capture,createProposal,validate,matchesDiff,applyReviewed,lineSummary}=require('./edit_review');
+const workspaceContext=require('./workspace_context');
 let provider;
 
 class Assistant {
-  constructor(context){this.context=context;this.root=context.globalState.get('trustedCore');this.key=null;this.run=null;this.busy=false;this.view=null;this.diffs=new Map();this.proposal=null;this.proposalTimer=null;}
+  constructor(context){this.context=context;this.root=context.globalState.get('trustedCore');this.key=null;this.run=null;this.busy=false;this.view=null;this.diffs=new Map();this.proposal=null;this.proposalTimer=null;this.workspacePreview=null;}
   send(message){if(this.view)this.view.webview.postMessage(message);}
   clearProposal(){
     if(this.proposalTimer){clearTimeout(this.proposalTimer);this.proposalTimer=null;}
@@ -66,7 +67,7 @@ class Assistant {
     view.webview.options={enableScripts:true,localResourceRoots:[media]};
     const nonce=crypto.randomBytes(24).toString('base64');
     const uri=name=>view.webview.asWebviewUri(vscode.Uri.joinPath(media,name));
-    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><span class="chat-brand-icon" aria-hidden="true"></span><strong>BezzBrainOS</strong></header><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button></div><div id="status" role="status" aria-live="polite"></div><details id="stream-status" hidden><summary id="stream-summary"></summary><small id="stream-details"></small></details><div id="context-recovery" hidden><small>Earlier restricted context remains local. Restate any needed public details before retrying.</small><button id="recover-context" class="secondary">Reset public context…</button></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div><small id="copy-feedback" role="status" aria-live="polite"></small></div><script nonce="${nonce}" src="${uri('markdown.js')}"></script><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
+    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><span class="chat-brand-icon" aria-hidden="true"></span><strong>BezzBrainOS</strong></header><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button><button id="workspace-ask" class="secondary">Ask workspace…</button></div><div id="status" role="status" aria-live="polite"></div><details id="stream-status" hidden><summary id="stream-summary"></summary><small id="stream-details"></small></details><div id="context-recovery" hidden><small>Earlier restricted context remains local. Restate any needed public details before retrying.</small><button id="recover-context" class="secondary">Reset public context…</button></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div><small id="copy-feedback" role="status" aria-live="polite"></small></div><script nonce="${nonce}" src="${uri('markdown.js')}"></script><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
     const sub=view.webview.onDidReceiveMessage(m=>this.handle(m).catch(e=>this.error(e)));
     view.onDidDispose(()=>{sub.dispose();if(this.view===view)this.view=null;});
   }
@@ -111,6 +112,7 @@ class Assistant {
     }
     if(this.busy){this.send({type:'status',text:'Another operation is in progress.'});return;}
     if(m.op==='setup'){await this.configure();return;}
+    if(m.op==='workspace_ask'){await this.askWorkspace();return;}
     this.busy=true;this.send({type:'busy',value:true});
     try{
       if(m.op==='refresh'){await this.refresh();return;}
@@ -138,6 +140,56 @@ class Assistant {
       }
       throw Error('Invalid operation.');
     }finally{this.busy=false;this.send({type:'busy',value:false});}
+  }
+  async askWorkspace(){
+    if(this.busy)throw Error('Another operation is in progress.');
+    if(!vscode.workspace.isTrusted||vscode.env.remoteName)throw Error('A trusted local desktop workspace is required.');
+    if(!this.root)throw Error('Use Setup to select your trusted core installation.');
+    const folders=(vscode.workspace.workspaceFolders||[]).filter(f=>f.uri.scheme==='file');
+    if(!folders.length)throw Error('Open a local source folder first.');
+    this.busy=true;this.send({type:'busy',value:true});
+    try{
+      const folder=folders.length===1?folders[0]:(await vscode.window.showQuickPick(folders.map(f=>({label:f.name,description:f.uri.fsPath,folder:f})),{placeHolder:'Choose one workspace folder'}))?.folder;
+      if(!folder)return;
+      const task=await vscode.window.showInputBox({prompt:'Question about selected workspace files (no sensitive details)',validateInput:v=>v.trim()&&v.length<=700?null:'Enter 1–700 characters.'});
+      if(!task)return;
+      const root=folder.uri.fsPath;
+      const found=await vscode.workspace.findFiles(new vscode.RelativePattern(folder,`**/*.{${workspaceContext.EXTENSIONS}}`),'**/{.git,.venv,node_modules,vendor,dist,build,target,data,logs,coverage,__pycache__,venv,secrets,credentials,private,backups}/**',workspaceContext.MAX_CANDIDATES+1);
+      const words=workspaceContext.terms(task),candidates=[];
+      for(const uri of found.slice(0,workspaceContext.MAX_CANDIDATES)){
+        if(uri.scheme!=='file')continue;
+        try{const label=workspaceContext.relative(root,uri.fsPath);candidates.push({label,uri,score:workspaceContext.score(label,words)});}catch{/* excluded path */}
+      }
+      candidates.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label));
+      if(!candidates.length)throw Error('No eligible source files in this bounded inventory.');
+      const picked=await vscode.window.showQuickPick(candidates,{canPickMany:true,matchOnDescription:true,placeHolder:`Select 1–${workspaceContext.MAX_FILES} files to read locally${found.length>workspaceContext.MAX_CANDIDATES?' (inventory truncated)':''}. Nothing is sent yet.`});
+      if(!picked?.length)return;
+      if(picked.length>workspaceContext.MAX_FILES)throw Error('Select at most four source files.');
+      const choice=await vscode.window.showQuickPick(['Source excerpts only','Include diagnostics for selected files'],{placeHolder:'Choose evidence type'});
+      if(!choice)return;
+      const sources=[];
+      for(const item of picked){
+        if(!candidates.includes(item)||!vscode.workspace.isTrusted)throw Error('Workspace selection is no longer authorized.');
+        if(vscode.workspace.textDocuments.some(d=>d.uri.scheme==='file'&&path.relative(d.uri.fsPath,item.uri.fsPath)===''&&d.isDirty))throw Error('Selected file has unsaved changes. Save it yourself or deselect it.');
+        const source=workspaceContext.readSource(root,item.uri.fsPath);
+        if(choice==='Include diagnostics for selected files')source.diagnostics=workspaceContext.diagnostics(vscode.languages.getDiagnostics(item.uri));
+        sources.push(source);
+      }
+      const question=workspaceContext.buildRequest(task,sources);
+      // Read-only snapshot. The user can scroll before approving a one-shot transfer.
+      const uri=vscode.Uri.parse(`bezzbrainos-evidence:${crypto.randomUUID()}/review.txt`);
+      this.workspacePreview={uri:uri.toString(),text:question};
+      const doc=await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(doc,{preview:true});
+      const confirm=await vscode.window.showWarningMessage('Review the exact workspace request in the read-only editor. Send only if you may share every included excerpt and diagnostic with Luna. It will be stored locally and not reused automatically.','Send reviewed evidence','Cancel');
+      if(confirm!=='Send reviewed evidence')return;
+      if(!vscode.workspace.isTrusted||vscode.env.remoteName)throw Error('Workspace Trust required.');
+      await vscode.commands.executeCommand('bezzbrainos.chat.focus');
+      if(!this.key){const s=await this.call({op:'sessions'});this.key=s.active;}
+      this.send({type:'pending',question});
+      const result=await this.call({op:'ask',session:this.key,question,share_current:true,confirmed:true},true);
+      this.send({type:'answer',result});await this.refresh();
+    }finally{this.workspacePreview=null;this.busy=false;this.send({type:'busy',value:false});}
   }
   async selectedCode(propose){
     if(this.busy)throw Error('Another operation is in progress.');
@@ -203,6 +255,8 @@ function activate(context){
   provider=new Assistant(context);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider('bezzbrainos.chat',provider,{webviewOptions:{retainContextWhenHidden:true}}),
     vscode.workspace.registerTextDocumentContentProvider('bezzbrainos-preview',{provideTextDocumentContent:uri=>provider.diffs.get(uri.toString())||''}),
+    vscode.workspace.registerTextDocumentContentProvider('bezzbrainos-evidence',{provideTextDocumentContent:uri=>provider.workspacePreview?.uri===uri.toString()?provider.workspacePreview.text:''}),
+    vscode.commands.registerCommand('bezzbrainos.askWorkspace',()=>provider.askWorkspace().catch(e=>provider.error(e))),
     vscode.commands.registerCommand('bezzbrainos.configure',()=>provider.configure().catch(e=>provider.error(e))),
     vscode.commands.registerCommand('bezzbrainos.askSelection',()=>provider.selectedCode(false).catch(e=>provider.error(e))),
     vscode.commands.registerCommand('bezzbrainos.proposeSelection',()=>provider.selectedCode(true).catch(e=>provider.error(e))),

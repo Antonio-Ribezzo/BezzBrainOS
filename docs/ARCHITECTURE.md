@@ -46,7 +46,7 @@ See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md). The runtime, provider adapter,
 
 ## Desktop IDE bridge (v0.17.0)
 
-The optional VS Code extension launches a short-lived Python process per request using a bounded JSONL stdio protocol. The shared core remains the only execution and authorization authority. The advisory runtime lock prevents concurrent access with the CLI. The extension does not launch a server, scan the workspace, or execute model-selected commands. Explicitly selected excerpts can use the existing one-time sharing path; the final response is saved locally, ineligible for automatic cloud reuse. Preview diffs use read-only virtual documents. See [VS Code integration](VSCODE-INTEGRATION.md).
+The optional VS Code extension launches a short-lived Python process per request using a bounded JSONL stdio protocol. The shared core remains the only execution and authorization authority. The advisory runtime lock prevents concurrent access with the CLI. The extension does not launch a server, automatically read workspace source, or execute model-selected commands. Explicit workspace retrieval uses a bounded filename inventory and only reads the selected files, with local lexical excerpt selection and optional diagnostics. The exact evidence is reviewed before one-shot sharing. Explicitly selected excerpts can use the existing one-time sharing path; the final response is saved locally, ineligible for automatic cloud reuse. Preview diffs use read-only virtual documents. See [VS Code integration](VSCODE-INTEGRATION.md).
 
 ### Controlled selected-region editing (v0.17.1)
 

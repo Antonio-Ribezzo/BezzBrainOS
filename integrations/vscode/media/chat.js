@@ -60,6 +60,7 @@ for(const [id,op] of [['review-edit','review_edit'],['apply-edit','apply_edit'],
 }
 for(const op of ['setup','refresh','new','local','boundary','usage'])by(op).onclick=()=>{if(['setup','refresh','new'].includes(op))resetStream();send(op);};
 by('recover-context').onclick=()=>{if(!busy&&!by('context-recovery').hidden)send('boundary');};
+by('workspace-ask').onclick=()=>{if(!busy)send('workspace_ask');};
 by('cloud').onclick=()=>send('cloud',{tier:by('tier').value});
 by('sessions').onchange=()=>{resetStream();send('select',{session:by('sessions').value});};
 by('send').onclick=()=>{const question=by('prompt').value;if(question.trim())send('ask',{question});};
@@ -68,7 +69,7 @@ by('stop').onclick=()=>{send('cancel');status('Cancellation requested…');};
 window.addEventListener('message',({data:m})=>{
   if(m.type==='busy'){
     busy=m.value;syncEditButtons();by('recover-context').disabled=busy||by('context-recovery').hidden;
-    for(const id of ['setup','refresh','new','local','cloud','boundary','usage','sessions','tier','send'])by(id).disabled=m.value;
+    for(const id of ['setup','refresh','new','local','cloud','boundary','usage','workspace-ask','sessions','tier','send'])by(id).disabled=m.value;
     if(!m.value)by('stop').disabled=true;
     renderStatus();
   }else if(m.type==='pending_edit'){showProposal(m.proposal);}

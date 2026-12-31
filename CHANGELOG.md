@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.17.6 — Workspace Intelligence
+
+- Add an explicit Ask workspace action: bounded local filename inventory, user-selected source files, lexical excerpts with relative paths and line numbers.
+- Optionally include existing editor diagnostics for selected files; review the exact request in a read-only editor before one-time cloud consent.
+- Reuse the existing Luna-only one-shot share, budget, cancellation and non-reusable history policy. No automatic source transmission, writes or test execution.
+- Add local retrieval and mocked IDE workflow tests to the cross-platform CI.
+
 ## v0.17.5 — Streaming Reliability & Chat Icon
 
 - Accept whitespace-delimited ordinary answer markers without exposing route or tool frames. Use unbuffered Python stdio and retain the IDE webview context when hidden.

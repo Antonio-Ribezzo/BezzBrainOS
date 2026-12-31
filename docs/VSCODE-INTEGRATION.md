@@ -9,7 +9,7 @@ First update an existing checkout, run the Python tests, and close the CLI to re
 Windows (PowerShell, from the checkout):
 
 ```powershell
-node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js
+node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js integrations/vscode/test/workspace_context.test.js
 $extension = (Resolve-Path integrations/vscode).Path
 code --new-window --extensionDevelopmentPath="$extension"
 ```
@@ -17,7 +17,7 @@ code --new-window --extensionDevelopmentPath="$extension"
 macOS / Linux (from the checkout):
 
 ```sh
-node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js
+node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js integrations/vscode/test/workspace_context.test.js
 code --new-window --extensionDevelopmentPath="$(pwd)/integrations/vscode"
 ```
 
@@ -32,7 +32,7 @@ cd integrations/vscode
 npx --yes @vscode/vsce package --no-dependencies
 ```
 
-This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-0.17.5.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-0.17.5.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
+This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-0.17.6.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-0.17.6.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
 
 ## Chat and shared state
 
@@ -53,7 +53,13 @@ Both actions display the exact outbound text for explicit one-time consent. They
 
 The diff compares excerpts, not entire files. In v0.17.2 the **Pending change** panel shows the file basename, selected line range and added/removed excerpt lines (or line totals for large excerpts). Click **Review diff** to reopen the proposal, inspect the entire diff, then click **Apply** while the diff tab is active. Click **Discard** to invalidate it without editing. The Command Palette commands remain available. The chat transcript scrolls independently; in short windows the entire view can scroll. Confirm the original file and line range in the modal. The extension requires the same open document and version captured before inference, plus exact selected text, and checks again after approval and before editing. A stale, closed, expired or already used proposal is rejected. Only one proposal is retained, in memory, for ten minutes. Document changes/closure, expiry, new proposals, session changes, cloud revocation or trusted-installation changes clear the panel; **BezzBrainOS: Discard pending replacement** invalidates it. The original document is not edited when a preview is generated or when approval is declined.
 
-Application replaces only the selected range through the native editor with an undo boundary. Review the result, save if needed, or use Undo. BezzBrainOS does not invoke Save; VS Code Auto Save and other installed extensions may act on the changed document. No model output is executed, no project tests are run, no extra inference is made, and no other files are read or modified by this feature. This checks staleness, not syntax, semantics or hostile external filesystem races. Use disposable non-confidential code. Close diff editors when finished; virtual documents remain in memory until a subsequent proposal or unload. The local conversation persists. Diagnostics, Git and authorized workspace retrieval remain future work.
+Application replaces only the selected range through the native editor with an undo boundary. Review the result, save if needed, or use Undo. BezzBrainOS does not invoke Save; VS Code Auto Save and other installed extensions may act on the changed document. No model output is executed, no project tests are run, no extra inference is made, and no other files are read or modified by this feature. This checks staleness, not syntax, semantics or hostile external filesystem races. Use disposable non-confidential code. Close diff editors when finished; virtual documents remain in memory until a subsequent proposal or unload. The local conversation persists. Git integration and controlled validation remain future work.
+
+## Ask workspace (read-only)
+
+Open a trusted local disposable workspace and click **Ask workspace…** or run **BezzBrainOS: Ask about workspace files**. Enter a question, choose one folder if needed, select up to four files from the bounded filename inventory, and choose source-only or existing editor diagnostics. A local lexical search chooses one numbered excerpt per selected file. Read the exact snapshot in the read-only editor; use **Send reviewed evidence** in the notification only after checking all content. Cancel makes no model call. Close the preview when finished. The existing session must be cloud-authorized and not private. One-shot sharing uses Luna only and is stored locally as non-reusable history, with no automatic transfer of other history or files. The ordinary chat retains dynamic routing.
+
+The inventory is limited to 240 candidates and common source/text extensions; the list may be incomplete. Each selected file is at most 64 KiB, one excerpt up to 25 lines and 1,100 characters, up to four diagnostics per file (180 characters each), and a 6,200-character request limit before core validation. File names are ranked by question terms, then lines in selected files are ranked lexically; no semantic indexing. Unsaved selected files are refused; save manually if appropriate. Hidden/protected paths, links, nonregular files, unsupported extensions and some credential patterns are rejected. The picker is not a full Git-ignore or secret scanner. Do not select sensitive files; the reviewed snapshot, including diagnostic text, may contain sensitive details. Diagnostic paths or messages may themselves include absolute paths or secrets. Only local trusted folders are supported; checks are defense in depth, not a sandbox against hostile concurrent filesystem changes. The model cannot read other files, execute commands, edit the workspace or access diagnostics on its own. No new model calls are needed for retrieval or review. References in the response are model-generated, not verified hyperlinks.
 
 ## Acceptance checks
 
@@ -65,5 +71,7 @@ Application replaces only the selected range through the native editor with an u
 6. Verify the Pending change panel appears and remains accessible with a long transcript. Switch to another editor, use Review diff, click Apply and decline confirmation; verify no edit and that the proposal remains. Click Apply again, confirm and inspect the original editor. Verify the panel clears and Undo restores the original. Generate a second proposal and Discard; no change should occur. Generate another, change the original document, and verify the panel clears and Apply is unavailable.
 7. Verify a completed assistant table, a fenced code block with Copy, and a collapsed selected-code request. Expand the full request and confirm the exact text. Confirm streaming remains provisional and the approval panel stays usable.
 8. After selected-code sharing, try `Continue.` (blocked with recovery action), then `What is ACID?` (ordinary public answer without reset). Verify a subsequent `Give an example.` uses the new public segment. Confirm the global budget includes both CLI and IDE requests.
+
+9. Use Ask workspace to select two disposable source files, inspect numbered excerpts, decline, then repeat and approve. Check that the unselected file is absent, optionally include existing diagnostics, and inspect the response citations.
 
 Automated tests use temporary SQLite databases, synthetic subprocesses and fake provider responses. The extension UI, actual OpenCode streaming through VS Code and the native diff command require real desktop acceptance. The project is early-stage software, not a security sandbox.
