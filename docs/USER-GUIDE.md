@@ -47,4 +47,4 @@ Use `/quota`, `/quota balanced`, `/quota saver`, `/quota off` and `/quota-window
 
 ## Structured personal memory (v0.19.0)
 
-Use `/memory`, `/remember study/goals TEXT`, `/memory study`, `/memory-search TEXT`, `/memory-show ID`, `/memory-edit ID study/goals TEXT` and `/forget ID`. All operations are local. See [Personal memory](PERSONAL-MEMORY.md) for confirmation and deletion semantics.
+Use `/memory`, `/remember study/goals TEXT`, `/memory study`, `/memory-search TEXT`, `/memory-show ID`, `/memory-edit ID study/goals TEXT` and `/forget ID`. These management operations are local. Use `/memory-find --domain study accounting` for ranked local retrieval or `/memory-ask --domain study Plan the sample accounting module.` for a reviewed one-time Luna request. The optional domain narrows retrieval. Confirm only after inspecting the exact preview. See [Personal memory](PERSONAL-MEMORY.md) for confirmation and deletion semantics.

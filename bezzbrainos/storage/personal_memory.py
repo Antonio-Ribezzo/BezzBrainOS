@@ -148,6 +148,15 @@ def learn(db, question, turn_id, private):
     return db.execute('SELECT COUNT(*) FROM personal_facts').fetchone()[0] - before
 
 
+def private_origin(db, key):
+    return bool(db.execute("""SELECT 1 FROM personal_fact_sources s
+        JOIN turns t ON t.id=s.turn_id JOIN conversations c ON c.id=t.conversation_id
+        WHERE s.fact_id=? AND c.private=1
+        UNION SELECT 1 FROM personal_facts f JOIN turns t ON t.id=f.origin_turn
+        JOIN conversations c ON c.id=t.conversation_id WHERE f.id=? AND c.private=1 LIMIT 1""",
+        (key,key)).fetchone())
+
+
 def lock_linked(db, key):
     return db.execute('''UPDATE conversations SET private=1 WHERE private=0 AND id IN
         (SELECT t.conversation_id FROM turns t JOIN turn_memories m ON t.id=m.turn_id WHERE m.fact_id=?
@@ -203,7 +212,12 @@ class PersonalMemory:
                     )""").rowcount
                 locked = db.execute("""UPDATE conversations SET private=1 WHERE private=0 AND id IN
                     (SELECT t.conversation_id FROM turns t JOIN turn_memories m ON t.id=m.turn_id
-                    JOIN personal_facts f ON f.id=m.fact_id WHERE f.visibility='restricted')""").rowcount
+                    JOIN personal_facts f ON f.id=m.fact_id WHERE f.visibility='restricted'
+                    AND (m.visibility<>'reviewed_once' OR EXISTS (
+                        SELECT 1 FROM personal_fact_sources s JOIN turns origin ON origin.id=s.turn_id
+                        JOIN conversations c ON c.id=origin.conversation_id WHERE s.fact_id=f.id AND c.private=1
+                    ) OR EXISTS (SELECT 1 FROM turns origin JOIN conversations c ON c.id=origin.conversation_id
+                        WHERE origin.id=f.origin_turn AND c.private=1)))""").rowcount
                 if not (changed or locked):
                     break
 
@@ -336,11 +350,13 @@ def context_block(items):
             + json.dumps(data,ensure_ascii=False))
 
 
-def record(db, turn_id, items, target):
+def record(db, turn_id, items, target, *, reviewed=False):
     for item in items:
         row = db.execute('SELECT * FROM personal_facts WHERE id=?',(item['id'],)).fetchone()
         if row is None or dict(row)!=item:
             raise ValueError('Personal memory changed during generation.')
-        if target == 'cloud' and item['visibility'] != 'personal':
+        if reviewed and (target != 'cloud' or private_origin(db, item['id'])):
+            raise ValueError('Reviewed memory has a local-only origin.')
+        if target == 'cloud' and item['visibility'] != 'personal' and not reviewed:
             raise ValueError('Restricted personal memory cannot be used in a cloud turn.')
-        db.execute('INSERT INTO turn_memories VALUES (?,?,?)',(turn_id,item['id'],item['visibility']))
+        db.execute('INSERT INTO turn_memories VALUES (?,?,?)',(turn_id,item['id'],'reviewed_once' if reviewed else item['visibility']))

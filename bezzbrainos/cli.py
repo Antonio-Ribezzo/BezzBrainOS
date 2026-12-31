@@ -4,6 +4,7 @@ import threading
 import shutil, tempfile
 from pathlib import Path
 from bezzbrainos.runtime.core import Core, Blocked, PYTHON
+from bezzbrainos.storage.memory_retrieval import query_scope, rank
 from bezzbrainos.storage.migration import copy_legacy, exclusive_runtime
 from bezzbrainos.providers.model_adapter import OpenCodeAdapter, MODELS, ModelFailure
 from bezzbrainos.runtime.model_registry import REGISTRY
@@ -45,6 +46,8 @@ HELP='''Commands (local unless explicitly noted):
  /public                   Start a new public context window in THIS session; previous turns remain on disk
  /share TEXT               Review and authorize this text only (Luna; not reused automatically)
  /memory [DOMAIN[/CATEGORY]]   List saved local memories; use all/CATEGORY across domains
+ /memory-find [--domain DOMAIN] QUERY  Rank relevant local memories
+ /memory-ask [--domain DOMAIN] QUERY   Review and authorize selected memory for Luna
  /memory-search TEXT       Search saved local memories
  /memory-show ID           Inspect metadata and provenance
  /remember [DOMAIN/]CATEGORY TEXT   Save a restricted local memory
@@ -67,7 +70,7 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.19.0 | Terminal & IDE'
+    title='BezzBrainOS v0.19.1 | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -194,6 +197,21 @@ def command(core,key,line,preview=None):
             show_memories(core.personal.catalog(domain=None if domain=='all' else domain,category=category))
         else:
             show_memories(core.personal.catalog(domain=None if arg in ('','all') else arg))
+    elif cmd=='/memory-find':
+        question,domain=query_scope(arg)
+        matches=rank(core.personal.catalog(),question,domain)
+        out(f'Relevant local memories: {len(matches)}')
+        for item in matches:
+            out(f'{item["id"]} | {item["domain"]}/{item["category"]} | score={item["score"]} | {item["content"]}')
+    elif cmd=='/memory-ask':
+        question,domain=query_scope(arg)
+        review=core.prepare_memory(key,question,domain)
+        out(f'Reviewed memory candidates: {len(review.fact_ids)}; excluded from ranked candidates: {review.excluded}')
+        out('Exact current request for one-time Luna sharing (no previous transcript):\n'+review.payload)
+        if confirm('Send the reviewed statements and task to Luna once? The request and answer are retained locally and excluded from automatic cloud reuse. Share only information you are entitled to disclose.'):
+            if isinstance(preview,RichPreview):preview.begin()
+            render(core.ask_memory(key,review,confirmed=True),preview)
+        else:out('Memory sharing cancelled. No cloud call.')
     elif cmd=='/memory-search':
         if not arg:raise ValueError('Provide a memory search term.')
         show_memories(core.personal.catalog(query=arg))

@@ -162,7 +162,7 @@ def make_rich(plain=False):
 
 
 COMMANDS = ('/new','/sessions','/resume','/history','/cloud','/local','/global-local',
-            '/global-cloud','/private','/public','/share','/memory','/remember','/memory-search','/memory-show','/memory-edit','/forget','/documents',
+            '/global-cloud','/private','/public','/share','/memory','/remember','/memory-search','/memory-find','/memory-ask','/memory-show','/memory-edit','/forget','/documents',
             '/search','/usage','/budget','/models','/weighted-budget','/quota','/quota-windows','/help','/exit')
 
 

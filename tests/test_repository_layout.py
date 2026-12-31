@@ -48,7 +48,7 @@ class RepositoryLayoutTests(unittest.TestCase):
             self.assertTrue((data / 'conversations.sqlite3').is_file())
             status = self.run_python('-m', 'bezzbrainos', '--status', '--data', data)
             self.assertEqual(status.returncode, 0, status.stdout + status.stderr)
-            self.assertIn('v0.19.0', status.stdout)
+            self.assertIn('v0.19.1', status.stdout)
             # Both entry points use the same persistent session ID.
             self.assertEqual(next(x for x in init.stdout.splitlines() if x.startswith('Session:')),
                              next(x for x in status.stdout.splitlines() if x.startswith('Session:')))

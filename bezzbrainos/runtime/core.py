@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import json, re, time, uuid
 from bezzbrainos.storage.memory import Memory
 from bezzbrainos.storage.personal_memory import PersonalMemory, candidates
+from bezzbrainos.storage.memory_retrieval import MemoryReview, prepare as prepare_memory_review
 from bezzbrainos.storage.knowledge import Knowledge, select_references
 from bezzbrainos.tools.execution_engine import parse_request, numeric_answer, MAX_RESULTS
 from bezzbrainos.tools.semantic_tools import TOOLS, instructions, parse_proposal, render_result, interpreted_label, InvalidProposal
@@ -274,7 +275,17 @@ class Core:
             raise
         self.ledger.finish(run,'completed',time.monotonic()-start,reply.usage)
         return reply.text
-    def ask(self,key,question,*,share_current=False,confirmed=False):
+    def prepare_memory(self,key,question,domain=None):
+        self.memory.get(key)
+        self.personal.reconcile()
+        return prepare_memory_review(self.personal,key,question,domain)
+
+    def ask_memory(self,key,review,*,confirmed=False):
+        if not confirmed or not isinstance(review,MemoryReview) or review.session != key:
+            raise Blocked('Memory sharing requires explicit confirmation of this session snapshot.')
+        return self.ask(key,review.payload,share_current=True,confirmed=True,memory_review=review)
+
+    def ask(self,key,question,*,share_current=False,confirmed=False,memory_review=None):
         check_cancelled=getattr(self.adapter,"check_cancelled",lambda:None)
         check_cancelled()
         start=time.monotonic();question=question.strip()
@@ -282,8 +293,17 @@ class Core:
         if not question or len(question)>12000:raise ValueError('Empty or oversized request.')
         self.personal.reconcile()
         session=self.memory.get(key);policy=self.session_policy(key)
-        local=self._local(key,question,parse_request(question),start)
-        if local:return local
+        reviewed_items=[]
+        if memory_review is not None:
+            if not (share_current and confirmed and isinstance(memory_review,MemoryReview) and memory_review.session==key):
+                raise Blocked('Invalid memory review authorization.')
+            current=prepare_memory_review(self.personal,key,memory_review.question,memory_review.domain)
+            if current!=memory_review or question!=current.payload:
+                raise Blocked('Memory snapshot changed. Review again before sending.')
+            reviewed_items=json.loads(current.fingerprint)
+        else:
+            local=self._local(key,question,parse_request(question),start)
+            if local:return local
         if session['private'] or not policy['cloud']:
             raise Blocked('Cloud is not authorized for this session; no local LLM required or started. Enable cloud only for shareable requests.')
         history=[];isolated=0
@@ -332,7 +352,8 @@ class Core:
             if not answer or len(answer)>32000:raise ValueError('Invalid response length.')
         seconds=time.monotonic()-start
         check_cancelled()
-        self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud')
+        self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud',
+                           personal_items=reviewed_items,reviewed_memory=bool(reviewed_items))
         return TurnResult(answer,model,seconds,tuple(calls),plan.omitted,route_reason=reason,efforts=tuple(efforts),
                           context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars),isolated_turns=isolated,
                           quota_profile=budget['adaptive']['profile'],quota_tiers=tuple(tiers),quota_limited=limited)

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.1 — Intelligent Memory Retrieval
+
+- Add local bilingual lexical ranking with optional domain scope, category cues and bounded evidence.
+- Add `/memory-find` (local only) and `/memory-ask` (review and confirm the exact current request for one Luna attempt). No automatic memory injection into ordinary chat.
+- Reject stale snapshots and private-origin facts; record reviewed memory usage without making the turn reusable in cloud history. Edits and removal retain linked-conversation privacy locking.
+- Update help, completion and Command Reference. No new dependencies or schema migration.
+
 ## v0.19.0 — Structured Personal Memory
 
 - Add local domain metadata with backward-compatible default `general`; preserve existing fact IDs and provenance.

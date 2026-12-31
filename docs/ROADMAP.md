@@ -23,8 +23,8 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.17.8 | Git and controlled validation integration | Implemented; desktop acceptance pending |
 | v0.17.9 | Authorized automatic context retrieval | Implemented; desktop acceptance pending |
 | v0.18 | Adaptive Quota Manager | CLI live acceptance and commit/push reported; live escalation and cross-platform acceptance pending |
-| v0.19.0 | Structured Personal Memory | Implemented; desktop acceptance pending |
-| v0.19.1 | Intelligent Memory Retrieval | Planned |
+| v0.19.0 | Structured Personal Memory | Commit/push and local catalog acceptance reported; edit/removal acceptance pending |
+| v0.19.1 | Intelligent Memory Retrieval | Implemented; live acceptance pending |
 | v0.19.2 | Automatic Memory Discovery | Planned |
 | v0.19.3 | Knowledge Library Evolution | Planned |
 | v0.19.4 | Memory Management UI | Planned |

@@ -151,7 +151,7 @@ class Memory:
             return db.execute('''UPDATE conversations SET private=1 WHERE private=0 AND id IN
                 (SELECT t.conversation_id FROM turns t JOIN turn_sources s ON s.turn_id=t.id WHERE s.doc_id=?)''', (doc_id,)).rowcount
 
-    def append(self, key, question, answer, target, model, seconds, sources=(), agent_id='general', agent_name='General Assistant', personal_items=(), learn_personal=False, cloud_context='none'):
+    def append(self, key, question, answer, target, model, seconds, sources=(), agent_id='general', agent_name='General Assistant', personal_items=(), learn_personal=False, cloud_context='none', reviewed_memory=False):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT private FROM conversations WHERE id=?', (key,)).fetchone()
@@ -161,6 +161,8 @@ class Memory:
                 raise ValueError('Private conversations cannot store cloud turns.')
             if target == 'cloud' and any(s['visibility'] not in {'public','personal'} for s in sources):
                 raise ValueError('Restricted source cannot be recorded in a cloud turn.')
+            if reviewed_memory and (target != 'cloud' or cloud_context != 'none' or not personal_items or learn_personal or sources):
+                raise ValueError('Invalid reviewed memory turn.')
             if cloud_context not in {'none', 'public_calculation', 'hybrid_fallback', 'hybrid_sol', 'bezz_public_cloud'}:
                 raise ValueError('Unknown cloud context provenance.')
             if cloud_context != 'none' and (row['private'] or sources or personal_items or learn_personal
@@ -173,5 +175,5 @@ class Memory:
             db.executemany('INSERT INTO turn_sources VALUES (?,?,?,?,?,?,?)',
                 ((turn,s['label'],s['doc_id'],s['title'],s['chunk_no'],s.get('location','Text'),s['visibility']) for s in sources))
 
-            record(db, turn, personal_items, target)
+            record(db, turn, personal_items, target, reviewed=reviewed_memory)
             return learn(db, question, turn, bool(row['private'])) if learn_personal else 0

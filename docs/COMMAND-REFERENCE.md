@@ -1,6 +1,6 @@
 # BezzBrainOS command reference
 
-**Applies to v0.19.0 — Structured Personal Memory.** This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
+**Applies to v0.19.1 — Intelligent Memory Retrieval.** This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
 
 ## 1. Command conventions
 
@@ -117,12 +117,14 @@ See [Adaptive quota](ADAPTIVE-QUOTA.md) and [Model routing](MODEL-ROUTING.md) fo
 
 ## 6. Structured personal memory
 
-The memory catalog is distinct from conversation history and the document library. All commands below are local; none add a chat turn or invoke GPT.
+The memory catalog is distinct from conversation history and the document library. Management and search commands are local and do not add a chat turn. `/memory-ask` is the explicit exception: it may send a reviewed request to Luna and save a non-reusable cloud turn.
 
 | Slash command | Purpose |
 |---|---|
 | `/memory [DOMAIN[/CATEGORY]]` | List all memories, filter by domain or by domain/category. Use `all/CATEGORY` across domains, or `all` for all memories. |
 | `/memory-search TEXT` | Case-insensitive substring search of the saved catalog. |
+| `/memory-find [--domain DOMAIN] QUERY` | Rank up to five relevant local memories by lexical, domain and category matches. No cloud call. |
+| `/memory-ask [--domain DOMAIN] QUERY` | Review bounded eligible memories and the current task; type `YES` for one Luna attempt. No automatic reuse. |
 | `/memory-show ID` | Display the full memory record, including metadata and provenance counts. |
 | `/remember [DOMAIN/]CATEGORY TEXT` | Store a restricted local memory; default domain `general`. |
 | `/memory-edit ID [DOMAIN/]CATEGORY TEXT` | Review and confirm replacement content and category; explicit domain moves it, otherwise retain current domain. |
@@ -156,7 +158,16 @@ Type `YES` to confirm the edit, inspect the result with `/memory study`, then, i
 
 Confirm with `YES`. `Unknown personal memory` means the supplied ID was not found; list memories again and copy the full identifier, rather than entering `ID` literally.
 
-The current catalog supports up to 1,000 facts of up to 400 characters each. Equivalent text is deduplicated across domains. Existing memories without a domain are shown as `general`. Editing creates/restricts the active record and can permanently restrict linked conversations. Forgetting removes the active record and source links and locks linked conversations to local use; it does not rewrite chats, remove independent documents, purge backups or undo provider transfers. SQLite data is not encrypted by the application. No automatic cloud injection of stored facts is enabled in v0.19.0. See [Personal memory](PERSONAL-MEMORY.md).
+The current catalog supports up to 1,000 facts of up to 400 characters each. Equivalent text is deduplicated across domains. Existing memories without a domain are shown as `general`. Editing creates/restricts the active record and can permanently restrict linked conversations. Forgetting removes the active record and source links and locks linked conversations to local use; it does not rewrite chats, remove independent documents, purge backups or undo provider transfers. SQLite data is not encrypted by the application. Ordinary chat still does not inject stored facts automatically. See [Personal memory](PERSONAL-MEMORY.md).
+
+### Reviewed memory retrieval
+
+```text
+/memory-find --domain study accounting
+/memory-ask --domain study Help me plan the sample accounting module.
+```
+
+The optional `--domain` restricts the search to that domain; without it, all domains are considered. The ranking is lexical (English/Italian domain and category cues, accent-normalized words), not semantic. Zero matches produce no generic fallback. A review contains at most five ranked facts and 1,800 characters of serialized evidence, plus the task and instructions; ranking does not scan documents or chat history. Private-origin facts and obvious sensitive markers are excluded from cloud review. Read the complete current-request preview, including its task and every statement, and type `YES` only if all content can be shared. Cancel or narrow the query otherwise. The core revalidates the session and snapshot before dispatch and still requires cloud consent, a non-private session and available local budget. Luna is the only permitted tier for the reviewed request. The successful request and response are saved locally with usage provenance, never eligible for automatic cloud context. A later edit or deletion may permanently restrict linked conversations. No extra inference is made to rank facts; filters are not a confidentiality guarantee.
 
 ## 7. Local knowledge library
 
@@ -165,7 +176,7 @@ The current catalog supports up to 1,000 facts of up to 400 characters each. Equ
 | `/documents` | List the local indexed documents and IDs. |
 | `/search QUERY` | Search indexed text and display matching excerpts with title/location. |
 
-Example: `/search inventory management`. Results are local excerpts, not a model-generated summary. An empty library may produce no results. The current CLI supports listing/searching the existing library (including a migrated library); new document ingestion and broader management are not exposed as slash commands in v0.19.0. Do not assume the provider can access local documents.
+Example: `/search inventory management`. Results are local excerpts, not a model-generated summary. An empty library may produce no results. The current CLI supports listing/searching the existing library (including a migrated library); new document ingestion and broader management are not exposed as slash commands in v0.19.1. Do not assume the provider can access local documents.
 
 ## 8. VS Code desktop extension
 

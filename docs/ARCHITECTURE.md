@@ -71,3 +71,7 @@ The runtime reads local ledger metadata before Luna and re-evaluates an escalati
 ## Structured personal memory (v0.19.0)
 
 `personal_fact_details` is an additive SQLite table keyed by `personal_facts.id`, with cascading deletion and a constrained domain. Missing metadata is interpreted as `general`; existing facts and source links are not rewritten. The catalog is a management projection only; core retrieval uses original fact rows. CLI CRUD uses existing provenance checks, restricted edits, explicit confirmation and linked-conversation privacy locking. No model or IDE bridge operation is introduced. See [Personal memory](PERSONAL-MEMORY.md).
+
+## Reviewed memory retrieval (v0.19.1)
+
+`storage/memory_retrieval.py` implements deterministic bilingual lexical ranking over the catalog, with bounded evidence and optional domain scope. `Core.prepare_memory` creates a session-bound immutable snapshot; `Core.ask_memory` revalidates it and uses the existing Luna-only, current-request sharing path. The source-origin checks and marker screening exclude known local-only origins and obvious sensitive content. Successful calls retain memory usage links (`reviewed_once`) without changing memory visibility or making the turn cloud-reusable. Normal chat does not access the catalog. Existing edit/removal locks still apply; reconciliation distinguishes reviewed use from unreviewed local restricted use. No new table, network lookup, automatic retry or inference for ranking is required. See [Personal memory](PERSONAL-MEMORY.md).
