@@ -1,12 +1,12 @@
 # BezzBrainOS command reference
 
-**Applies to v0.19.1 — Intelligent Memory Retrieval.** This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
+**Applies to v0.19.5 — Long-Term Memory Optimization.** This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
 
 ## 1. Command conventions
 
 - Shell commands run in PowerShell, bash or zsh, before starting BezzBrainOS. Slash commands run at the application's `You >` prompt, not in the operating-system shell.
 - Square brackets denote optional arguments; uppercase placeholders must be replaced with actual values. Do not type the brackets or the literal placeholder `ID`. A vertical bar denotes alternatives.
-- A command that requests confirmation accepts the exact uppercase text `YES` in the terminal. Other input declines. The IDE uses native confirmation dialogs or reviewed-evidence controls.
+- A command that requests confirmation accepts `YES` case-insensitively in the terminal (`yes` and `Yes` also work; surrounding whitespace is ignored). Other input declines. The IDE uses native confirmation dialogs or reviewed-evidence controls.
 - Command names are case-insensitive in the CLI; use lowercase domain, category, profile and tier arguments. Text arguments may contain spaces without enclosing quotation marks at the `You >` prompt.
 - Unless explicitly marked as a cloud request, the slash commands below do not invoke a model. The ordinary prompt path uses Python first, then Luna and at most one eligible escalation when cloud is authorized.
 - With the optional interactive editor, Tab completes command names; Up/Down navigates in-memory ordinary-prompt history. Ctrl+C cancels input or interrupts a running local operation. Provider cancellation is not confirmed, and attempts may still count. Inspect history before retrying. `/exit` closes the terminal while keeping saved state.
@@ -125,7 +125,9 @@ The memory catalog is distinct from conversation history and the document librar
 | `/memory-search TEXT` | Case-insensitive substring search of the saved catalog. |
 | `/memory-find [--domain DOMAIN] QUERY` | Rank up to five relevant local memories by lexical, domain and category matches. No cloud call. |
 | `/memory-ask [--domain DOMAIN] QUERY` | Review bounded eligible memories and the current task; type `YES` for one Luna attempt. No automatic reuse. |
-| `/memory-show ID` | Display the full memory record, including metadata and provenance counts. |
+| `/memory-show ID` | Display the full memory record, including metadata, provenance counts and last reaffirmation date (if present). |
+| `/memory-audit [DOMAIN or all] [DAYS]` | Locally flag possible duplicates, conflicts and review-due records. Default scope: all; default interval: 90 days. |
+| `/memory-reaffirm ID` | Confirm a statement is still current; update its local review date only. |
 | `/remember [DOMAIN/]CATEGORY TEXT` | Store a restricted local memory; default domain `general`. |
 | `/memory-edit ID [DOMAIN/]CATEGORY TEXT` | Review and confirm replacement content and category; explicit domain moves it, otherwise retain current domain. |
 | `/forget ID` | Review and confirm deletion from active memory. |
@@ -169,14 +171,56 @@ The current catalog supports up to 1,000 facts of up to 400 characters each. Equ
 
 The optional `--domain` restricts the search to that domain; without it, all domains are considered. The ranking is lexical (English/Italian domain and category cues, accent-normalized words), not semantic. Zero matches produce no generic fallback. A review contains at most five ranked facts and 1,800 characters of serialized evidence, plus the task and instructions; ranking does not scan documents or chat history. Private-origin facts and obvious sensitive markers are excluded from cloud review. Read the complete current-request preview, including its task and every statement, and type `YES` only if all content can be shared. Cancel or narrow the query otherwise. The core revalidates the session and snapshot before dispatch and still requires cloud consent, a non-private session and available local budget. Luna is the only permitted tier for the reviewed request. The successful request and response are saved locally with usage provenance, never eligible for automatic cloud context. A later edit or deletion may permanently restrict linked conversations. No extra inference is made to rank facts; filters are not a confidentiality guarantee.
 
+### Automatic discovery from ordinary terminal input (v0.19.2)
+
+Type a short standalone personal declaration rather than a slash command:
+
+```text
+I prefer learning through practical examples.
+```
+
+The local engine can propose `study/preferences` and the original statement. Enter `Save` (or `YES`) to store it as a restricted manual memory, `Ignore` (or any unrecognized action) to decline, or `Edit` to revise it. Actions are case-insensitive. With `Edit`, enter a full `DOMAIN/CATEGORY TEXT` replacement, for example `study/preferences Prefer short worked examples.` Then inspect the replacement and confirm with `YES`. An empty replacement or declined confirmation cancels it. `/memory` lists the resulting record and its actual ID.
+
+This review is not a cloud chat turn: no inference or transcript entry is created. At most three new candidates are proposed, only from short declaration-only input matching supported English/Italian patterns. Existing equivalent text is left unchanged. Mixed tasks, ambiguous text, sensitive markers and private sessions do not create automatic proposals; if a declaration is recognized, the terminal does not forward it. Restate any independent public task separately, or use `/remember` for intentional local storage. Classification and filtering are heuristic. The dedicated IDE memory review is deferred; the shared automatic cloud gate also blocks recognized declarations. No new slash command is required. `/memory-ask` checks session consent and budget before showing a preview, and still revalidates at dispatch.
+
+### Long-term memory review (v0.19.5)
+
+```text
+/memory-audit
+/memory-audit study 30
+/memory-audit all 180
+/memory-show <actual-memory-id>
+/memory-reaffirm <actual-memory-id>
+```
+
+The review interval accepts integer days from 1 to 3650. Audit compares records within the same domain and category, and reports up to 50 suggestions of each kind with total counts. Possible duplicates are very similar lexical statements; possible conflicts use narrow explicit-negation or differing numeric-value patterns. These checks are not semantic equivalence or truth verification. A review-due record is old or has an invalid timestamp, not necessarily obsolete. Inspect the records and use existing `/memory-edit` or `/forget` if appropriate. Reaffirm only a statement that remains true; this changes its local review date, not the content, updated timestamp, provenance, visibility, retrieval ranking or cloud policy. Editing clears the review date. No automatic merge, archive, removal, rewriting or sharing. All quality operations use local Python/SQLite, with zero inference calls.
+
 ## 7. Local knowledge library
 
 | Slash command | Purpose |
 |---|---|
-| `/documents` | List the local indexed documents and IDs. |
-| `/search QUERY` | Search indexed text and display matching excerpts with title/location. |
+| `/documents [CATEGORY]` | List indexed documents, full IDs, visibility and passage counts; optional exact category filter. |
+| `/document-import PATH` | Confirm local extraction and import (TXT, Markdown, DOCX, PDF with optional `pypdf`). |
+| `/document-show ID` | Show metadata, size, extraction warnings and source basename; not full extracted text. |
+| `/document-meta ID VISIBILITY CATEGORY` | Confirm category and visibility change. Choose `restricted`, `personal` or `public`. |
+| `/document-refresh ID PATH` | Confirm local replacement from the specified file; preserve ID/title/category, reset visibility to restricted. |
+| `/document-delete ID` | Confirm removal of the local indexed text and index rows; original file remains untouched. |
+| `/search [--document ID \| --category CATEGORY] QUERY` | Retrieve local excerpts with location and passage number. |
+| `/knowledge-ask [--document ID \| --category CATEGORY] QUERY` | Preview eligible excerpts and explicitly authorize one Luna attempt. |
 
-Example: `/search inventory management`. Results are local excerpts, not a model-generated summary. An empty library may produce no results. The current CLI supports listing/searching the existing library (including a migrated library); new document ingestion and broader management are not exposed as slash commands in v0.19.1. Do not assume the provider can access local documents.
+Use the full ID printed after import (not the literal word `ID`). A path is the entire remaining argument, so Windows paths with spaces may be enclosed in double quotes. Categories are free-form labels up to 80 characters; a single-token label such as `study/accounting` or `work/demo` works with `--category` query scope. Scope switches are optional and mutually exclusive. `/documents` accepts an exact category including spaces. Example workflow:
+
+```text
+/document-import "C:\Demo\sample course.md"
+/documents
+/document-show <actual-document-id>
+/document-meta <actual-document-id> restricted study/accounting
+/search --category study/accounting fixed costs
+```
+
+To permit reviewed cloud use of a synthetic or otherwise shareable document, explicitly change its visibility to `personal` or `public`, then authorize the session via `/cloud sol` and use `/knowledge-ask --document <actual-document-id> Explain fixed costs.`. Inspect the entire preview and type `yes` to send; declining or missing matches makes no cloud call. Restricted documents are never candidates for this path. Source labels are references to the supplied excerpts, not externally verified citations. Ordinary prompts never inject library content automatically.
+
+All other document commands are local and do not invoke GPT. More restrictive visibility changes, refresh and deletion lock source-linked conversations permanently to local use; they do not erase old chat text, originals, backups or provider records. PDF support is optional: install `requirements-documents.txt` using the application's virtual environment. See [Knowledge Library](KNOWLEDGE-LIBRARY.md) for parsing limits, security and supported location types.
 
 ## 8. VS Code desktop extension
 
@@ -228,7 +272,7 @@ Open the Command Palette with Ctrl+Shift+P (Windows/Linux) or Cmd+Shift+P (macOS
 
 Selected-code commands also appear in the trusted editor context menu when text is selected. They require explicit sharing consent. Edit proposals are one-use, expire after ten minutes, and are checked against the original document/version/range. Application is local and can be undone in the editor; saving remains under normal VS Code behavior.
 
-Workspace discovery is lexical, not a complete semantic index. The inventory is capped at 240 paths; automatic retrieval attempts at most 32 eligible source files. Up to four excerpts are selected, with per-file and total size limits. A local reading authorization does not imply cloud authorization. Review the exact snapshot before sending; approvals are one-use and expire after ten minutes. Code and diagnostic filters cannot guarantee confidentiality. Git review includes selected staged changes, not unstaged/untracked changes. Test tasks can run arbitrary project code and access resources; inspect their configuration and run only trusted tasks. Launching a task is not proof of passing tests. No task output is automatically sent to a model. Personal-memory management, permanent private-session locking and full quota limit configuration are CLI features in this version.
+Workspace discovery is lexical, not a complete semantic index. The inventory is capped at 240 paths; automatic retrieval attempts at most 32 eligible source files. Up to four excerpts are selected, with per-file and total size limits. A local reading authorization does not imply cloud authorization. Review the exact snapshot before sending; approvals are one-use and expire after ten minutes. Code and diagnostic filters cannot guarantee confidentiality. Git review includes selected staged changes, not unstaged/untracked changes. Test tasks can run arbitrary project code and access resources; inspect their configuration and run only trusted tasks. Launching a task is not proof of passing tests. No task output is automatically sent to a model. Permanent private-session locking and full quota limit configuration remain CLI features. Personal-memory and document management are available in the terminal and the local desktop sidebar.
 
 ## 9. Troubleshooting
 
@@ -237,7 +281,8 @@ Workspace discovery is lexical, not a complete semantic index. The inventory is 
 | `Unknown command` | Use `/help` inside BezzBrainOS; check the current release. |
 | `Unknown personal memory` | Run `/memory`, copy the actual complete ID and substitute it in the command. |
 | Missing public context | Restate non-sensitive details, or explicitly reset the public window using `/public` in an authorized non-private session. Do not expose restricted history. |
-| Cloud not authorized | Check session consent, permanent private status and global local-only mode; authorize only shareable requests. |
+| Cloud not authorized | Check session consent, permanent private status and global local-only mode; authorize only shareable requests. A cancelled `/cloud` leaves policy unchanged; `YES`, `Yes` and `yes` all confirm. |
+| No new eligible memory candidate | Check for equivalent existing text, mixed tasks, unsupported phrasing or sensitive markers. Use `/remember` for an intentional local declaration, or restate a separate public task. |
 | Cloud budget reached | Inspect `/usage` and `/quota`; wait for the applicable local window to change or deliberately adjust a local limit. Do not treat this as provider quota. |
 | OpenCode unavailable | Run the launcher with `--status`; verify trusted native executable discovery and provider configuration independently. |
 | No live preview | Run with `--stream-debug`, or expand the IDE streaming diagnostic; a verified final-only response is possible. No automatic retry. |
@@ -247,3 +292,11 @@ Workspace discovery is lexical, not a complete semantic index. The inventory is 
 ## 10. Maintenance contract
 
 The source of truth is `bezzbrainos/cli.py` (`HELP`, `command`, `main`), `bezzbrainos/ui/terminal_ui.py` (`COMMANDS`), `integrations/vscode/package.json` (registered command titles), and `integrations/vscode/extension.js` (sidebar behavior). Storage, policy and runtime modules define actual validation and authorization constraints. When adding, renaming or removing a command or option, update this reference, built-in help/completion where applicable, the relevant feature guide and tests in the same change. Keep the version applicability line aligned with the release. Use synthetic examples only; never put personal records, confidential code, credentials or private project details in public docs. A documented command is not a guarantee of upstream provider access or live desktop acceptance.
+
+### VS Code Memory and Knowledge pages (v0.19.4+)
+
+The Assistant, Memory and Knowledge tabs share the same local core installation. Memory lists local declarations, supports domain/category and text filters, Add memory, Edit and Delete. **Audit memory** opens a local report using the selected domain (90-day interval); **Still current** confirms the displayed record and updates its review date. The category and text filters affect only catalog listing. Knowledge lists document metadata and supports project/title filtering, Import document, Metadata, Refresh file, Search, Ask and Delete. Only trusted local desktop workspaces are supported. These operations do not require GPT. Use Refresh to reload records; up to 2,000 documents are listed, 30 records per page.
+
+Ask using evidence uses the current conversation and domain/project filter (the memory category and catalog text filters affect listing only). Review the exact read-only `library-review.txt`, then click Send reviewed evidence and explicitly confirm. Cancel or expiry sends nothing. The core recomputes the review before sending and refuses stale snapshots. Only Luna is used, with existing privacy, budget and source-link rules. The query and answer are excluded from automatic cloud reuse.
+
+Recognized personal declarations in ordinary Assistant requests now trigger local Save/Edit/Ignore review, matching the terminal workflow. There is no automatic cloud call or saved chat turn.

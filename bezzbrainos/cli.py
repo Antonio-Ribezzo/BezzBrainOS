@@ -5,6 +5,12 @@ import shutil, tempfile
 from pathlib import Path
 from bezzbrainos.runtime.core import Core, Blocked, PYTHON
 from bezzbrainos.storage.memory_retrieval import query_scope, rank
+from bezzbrainos.storage.memory_quality import audit, format_report, parse_scope
+from bezzbrainos.storage.knowledge_review import query_scope as knowledge_scope
+from bezzbrainos.storage.document_import import local_path
+from bezzbrainos.storage.knowledge import metadata
+from bezzbrainos.storage.memory_discovery import contains_declaration, discover, safe_statement
+from bezzbrainos.storage.personal_memory import CATEGORIES, check_domain, normalized
 from bezzbrainos.storage.migration import copy_legacy, exclusive_runtime
 from bezzbrainos.providers.model_adapter import OpenCodeAdapter, MODELS, ModelFailure
 from bezzbrainos.runtime.model_registry import REGISTRY
@@ -32,7 +38,7 @@ def heading(text):
 
 def confirm(message):
     out(message)
-    return input('Type YES to authorize: ').strip()=='YES'
+    return input('Type YES to authorize: ').strip().casefold()=='yes'
 
 HELP='''Commands (local unless explicitly noted):
  /new [title]              New conversation
@@ -49,14 +55,22 @@ HELP='''Commands (local unless explicitly noted):
  /memory-find [--domain DOMAIN] QUERY  Rank relevant local memories
  /memory-ask [--domain DOMAIN] QUERY   Review and authorize selected memory for Luna
  /memory-search TEXT       Search saved local memories
+ /memory-audit [DOMAIN|all] [DAYS]   Review potential duplicates, conflicts and stale records
+ /memory-reaffirm ID       Confirm a memory is still current (local only)
  /memory-show ID           Inspect metadata and provenance
  /remember [DOMAIN/]CATEGORY TEXT   Save a restricted local memory
  /memory-edit ID [DOMAIN/]CATEGORY TEXT   Review and edit a memory locally
  /forget ID                Confirm removal from active memory (not chat history)
  Domains: general, life, study, work, business
  Categories: identity, goals, projects, preferences, ideas
- /documents                List local indexed documents
- /search QUERY             Search local indexed excerpts
+ /documents [CATEGORY]     List local indexed documents (optional exact category)
+ /document-import PATH     Import local TXT, Markdown, DOCX or PDF (optional pypdf)
+ /document-show ID         Inspect indexed document metadata
+ /document-meta ID VISIBILITY CATEGORY   Confirm category and visibility change
+ /document-refresh ID PATH  Confirm replacement of indexed text (restricted)
+ /document-delete ID       Confirm removal of indexed document
+ /search [--document ID | --category CATEGORY] QUERY   Search local indexed excerpts
+ /knowledge-ask [--document ID | --category CATEGORY] QUERY   Review eligible excerpts for one Luna call
  /usage                    Local execution ledger and estimated daily budget
  /budget CALLS TOKENS      Set daily limits (not official Plus quota)
  /models                   Show model registry and relative weights (no cloud)
@@ -65,12 +79,12 @@ HELP='''Commands (local unless explicitly noted):
  /quota-windows 5H 7D      Set rolling weighted limits (0 disables each)
  /help                     Show commands
  /exit                     Exit; session and policy persist
-Normal prompts: Python fast path, otherwise Luna with automatic escalation within the authorized tier.
+Normal prompts: local review of recognized personal declarations; Python fast path; otherwise authorized Luna routing.
 '''
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.19.1 | Terminal & IDE'
+    title='BezzBrainOS v0.19.5 | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -159,6 +173,48 @@ def show_memories(items):
         out(f'{f["id"]} | {f["domain"]}/{f["category"]} | {f["visibility"]} | {f["content"]}')
 
 
+def review_discovery(core,key,message):
+    """Intercept recognized declarations before ordinary terminal dispatch.
+
+    Confirmed entries are manual restricted facts, not implicitly learned chat
+    turns. Private conversations are never mined by this flow.
+    """
+    if not contains_declaration(message):
+        return False
+    if core.memory.get(key)['private']:
+        out('Private session: automatic memory discovery is disabled. No cloud call.')
+        return True
+    catalog=core.personal.catalog()
+    proposals=discover(message,catalog)
+    if not proposals:
+        out('No new eligible memory candidate. Existing entries are unchanged. No cloud call. Use /remember for intentional local storage or restate a separate public task.')
+        return True
+    for candidate in proposals:
+        domain,category,text=candidate.domain,candidate.category,candidate.content
+        out(f'New local memory candidate: {domain}/{category} | {text}')
+        action=input('Save / Edit / Ignore: ').strip().casefold()
+        if action=='edit':
+            replacement=input('Replacement DOMAIN/CATEGORY TEXT (empty cancels): ').strip()
+            scope,_,text=replacement.partition(' ')
+            if not replacement:
+                out('Memory ignored.');continue
+            domain,category=memory_scope(scope)
+            check_domain(domain)
+            if category not in CATEGORIES or not safe_statement(text):
+                out('Replacement rejected. Use /remember for intentional local storage.');continue
+            out(f'Revised local memory: {domain}/{category} | {text}')
+            if not confirm('Save this revised statement locally as restricted memory?'):
+                out('Memory ignored.');continue
+        elif action not in ('save','yes'):
+            out('Memory ignored.');continue
+        if any(normalized(row['content'])==normalized(text) for row in core.personal.catalog()):
+            out('Equivalent memory already exists; unchanged.');continue
+        fact=core.personal.add(category,text,'restricted',domain=domain)
+        out('Saved locally: '+fact['id'])
+    out('Local memory review complete. No cloud call. Ask a separate question if needed.')
+    return True
+
+
 def command(core,key,line,preview=None):
     cmd,_,arg=line.partition(' ');arg=arg.strip();cmd=cmd.lower()
     if cmd=='/exit':return key,False
@@ -174,6 +230,7 @@ def command(core,key,line,preview=None):
         if confirm(f'Authorize non-confidential current requests and eligible public history to OpenAI through OpenCode. Max tier: {tier}; up to two model calls per prompt. Verify ChatGPT subscription sign-in, not API billing. This is not a quota exemption.'):
             core.consent(key,True,tier,confirmed=True);out('Cloud authorized for this session. Model is selected anew on each prompt.')
             if core.policy.get()['mode']=='local_only':out('Global legacy Local Only is still active; cloud remains blocked. /global-cloud enables it after confirmation.')
+        else:out('Cloud authorization cancelled. Session policy unchanged.')
     elif cmd=='/global-cloud':
         if confirm('Enable global cloud availability. Each session still requires its own consent.'):
             p=core.policy.get();p['mode']='quota_saver';core.policy.save(p,confirmed=True)
@@ -215,6 +272,15 @@ def command(core,key,line,preview=None):
     elif cmd=='/memory-search':
         if not arg:raise ValueError('Provide a memory search term.')
         show_memories(core.personal.catalog(query=arg))
+    elif cmd=='/memory-audit':
+        domain,days=parse_scope(arg)
+        out(format_report(audit(core.personal.catalog(),domain=domain,days=days)))
+    elif cmd=='/memory-reaffirm':
+        old=core.personal.describe(arg)
+        out(f'{old["domain"]}/{old["category"]} | {old["content"]}')
+        if confirm('Confirm this statement is still current? Only the local review date changes.'):
+            row=core.personal.reaffirm(arg,old,confirmed=True);out('Reaffirmed locally: '+row['id']+' | '+row['reviewed_at'])
+        else:out('Review cancelled. No data changed.')
     elif cmd=='/memory-show':
         out(json.dumps(core.personal.describe(arg),indent=2,ensure_ascii=False))
     elif cmd=='/remember':
@@ -233,9 +299,54 @@ def command(core,key,line,preview=None):
         if confirm('Remove this active memory? Linked conversations will be locked locally; their text, backups and provider records are not erased.'):
             core.personal.delete(arg);core.personal.reconcile();out('Removed from active memory: '+arg)
     elif cmd=='/documents':
-        for d in core.knowledge.list():out(f'{d["id"]} | {d["category"]} | {d["title"]}')
+        docs=core.knowledge.list(arg or None)
+        out(f'Local documents: {len(docs)}')
+        for d in docs:out(f'{d["id"]} | {d["category"]} | {d["visibility"]} | {d["title"]} | {d["chunks"]} passages')
+    elif cmd=='/document-import':
+        path=local_path(arg)
+        if confirm('Import extracted text from this trusted local file? No cloud call. '+str(path)):
+            doc_id=core.import_document(path);out('Imported locally: '+doc_id)
+            doc=core.knowledge.get(doc_id)
+            if doc['warnings']:out(doc['warnings'])
+        else:out('Import cancelled.')
+    elif cmd=='/document-show':
+        doc=core.knowledge.get(arg);doc['characters']=len(doc.pop('content'))
+        out(json.dumps(doc,ensure_ascii=True,indent=2))
+    elif cmd=='/document-meta':
+        doc_id,_,rest=arg.partition(' ');visibility,_,category=rest.strip().partition(' ')
+        category,visibility=metadata(category,visibility)
+        doc=core.knowledge.get(doc_id)
+        out(f'Current: {doc["title"]} | {doc["category"]} | {doc["visibility"]}')
+        out(f'New category: {category} | visibility: {visibility}')
+        if confirm('Change local metadata? Public/personal permit reviewed excerpts only; restricted blocks document sharing. A more restrictive change locks linked conversations. Share only information you may disclose.'):
+            core.document_metadata(doc_id,category,visibility);out('Document metadata updated: '+doc_id)
+        else:out('Metadata change cancelled.')
+    elif cmd=='/document-refresh':
+        doc_id,_,path=arg.partition(' ');doc=core.knowledge.get(doc_id);path=local_path(path)
+        if confirm(f'Replace indexed text of {doc["title"]} from {path}? The document becomes restricted; linked conversations are locked. Original files are unchanged.'):
+            core.import_document(path,replace_id=doc_id);out('Document refreshed: '+doc_id)
+            doc=core.knowledge.get(doc_id)
+            if doc['warnings']:out(doc['warnings'])
+        else:out('Refresh cancelled.')
+    elif cmd=='/document-delete':
+        doc=core.knowledge.get(arg)
+        if confirm('Remove indexed document '+doc['title']+'? Linked conversations are locked; original files, old chat text, backups and provider records are not erased.'):
+            core.delete_document(arg);out('Removed from active library: '+arg)
+        else:out('Removal cancelled.')
     elif cmd=='/search':
-        for hit in core.knowledge.search(arg):out(f'\n{hit["title"]} — {hit["location"]}\n{hit["content"]}')
+        question,doc_id,category=knowledge_scope(arg)
+        if doc_id:core.knowledge.get(doc_id)
+        hits=core.knowledge.search(question,doc_id,category)
+        out(f'Local excerpts: {len(hits)}')
+        for hit in hits:out(f'\n{hit["doc_id"]} | {hit["title"]} — {hit["location"]} | passage {hit["chunk_no"]}\n{hit["content"]}')
+    elif cmd=='/knowledge-ask':
+        question,doc_id,category=knowledge_scope(arg)
+        review=core.prepare_knowledge(key,question,doc_id,category)
+        out('Exact current request for one-time Luna sharing (no previous transcript):\n'+review.payload)
+        if confirm('Send the reviewed excerpts and task to Luna once? The request and answer are retained locally and excluded from automatic cloud reuse. Share only information you may disclose.'):
+            if isinstance(preview,RichPreview):preview.begin()
+            render(core.ask_knowledge(key,review,confirmed=True),preview)
+        else:out('Document sharing cancelled. No cloud call.')
     elif cmd=='/usage':out(core.ledger.answer());out(json.dumps(core.budget(),indent=2,ensure_ascii=False))
     elif cmd=='/models':
         for tier,m in REGISTRY.items():out(f'{tier} | {m.id} | weight {m.weight} | {m.purpose}')
@@ -303,7 +414,7 @@ def main(argv=None):
                         key,keep=command(core,key,line,preview)
                         if not keep:return 0
                         if line.split(' ',1)[0].lower() in {'/public','/private','/resume','/new'}:editor.clear()
-                    else:ask_and_render(core,key,line,preview)
+                    elif not review_discovery(core,key,line):ask_and_render(core,key,line,preview)
                 except EOFError:
                     if preview:preview.abort()
                     return 0

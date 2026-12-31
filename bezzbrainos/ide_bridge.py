@@ -18,6 +18,8 @@ from bezzbrainos.providers.model_adapter import OpenCodeAdapter, MODELS
 from bezzbrainos.runtime.core import Core
 from bezzbrainos.storage.migration import exclusive_runtime
 
+from bezzbrainos.library_bridge import dispatch_library, discovery, OPERATIONS, CLOUD_OPERATIONS
+
 MAX_REQUEST = 128 * 1024
 
 
@@ -57,6 +59,8 @@ def dispatch(core, req):
             raise ValueError('Explicit quota profile confirmation required.')
         core.adaptive_quota.configure(profile=req['profile'])
         return core.budget()
+    if op in OPERATIONS:
+        return dispatch_library(core,req,require,text)
     key=text(req.get('session'), 64)
     core.memory.get(key)
     if op == 'resume':
@@ -82,7 +86,12 @@ def dispatch(core, req):
         require(req, ('op','session','question','share_current','confirmed'))
         if type(req['share_current']) is not bool or type(req['confirmed']) is not bool:
             raise ValueError('Invalid sharing flags.')
-        return asdict(core.ask(key,text(req['question'],12000),share_current=req['share_current'],confirmed=req['confirmed']))
+        question=text(req['question'],12000)
+        if not req['share_current']:
+            candidate=discovery(core,key,question)
+            if candidate is not None:
+                return {'discovery':candidate}
+        return asdict(core.ask(key,question,share_current=req['share_current'],confirmed=req['confirmed']))
     raise ValueError('Unknown bridge operation.')
 
 
@@ -142,7 +151,7 @@ def main(argv=None):
             preview_counts[model] = preview_counts.get(model, 0) + 1
     try:
         req,tail=read_request()
-        if isinstance(req,dict) and req.get('op')=='ask':
+        if isinstance(req,dict) and req.get('op') in CLOUD_OPERATIONS:
             threading.Thread(target=monitor_cancel,args=(cancel,tail),daemon=True).start()
         data=args.data.resolve()
         if data==LEGACY.resolve() or not (data/'conversations.sqlite3').is_file():
@@ -153,7 +162,7 @@ def main(argv=None):
                                     on_preview=preview,on_stream_debug=stream_debug,cancel_event=cancel)
             core=Core(data,adapter)
             result=dispatch(core,req)
-            if req.get('op') == 'ask':
+            if req.get('op') in CLOUD_OPERATIONS and 'discovery' not in result:
                 result['stream'] = {'updates': sum(preview_counts.values()), 'runs': stream_reports}
             emit('result',data=result)
         return 0

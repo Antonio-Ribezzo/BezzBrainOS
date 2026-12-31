@@ -1,0 +1,3 @@
+# Optional text-PDF import; TXT, Markdown and DOCX require only the standard library.
+# Install the newest compatible release in the application's virtual environment.
+pypdf>=5.9,<7

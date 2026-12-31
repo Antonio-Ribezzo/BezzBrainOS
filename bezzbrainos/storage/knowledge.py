@@ -14,7 +14,7 @@ OVERLAP = 150
 MAX_HITS = 3
 MAX_REFERENCE_CHARS = 4500
 VISIBILITIES = {'public', 'personal', 'restricted'}
-STOP = set('a an the and or is are was were be been to for of in on at as by with from about what which who how why when where me my you your it its this that these those explain please tell can could would should give using based answer document documents note notes knowledge according information'.split())
+STOP = set('a an the and or is are was were be been to for of in on at as by with from about what which who how why when where me my you your it its this that these those explain please tell can could would should give using based answer document documents note notes knowledge according information il lo la i gli le un una uno e o di del della dei delle da dal per su nel nella che cosa come quale quali quando dove perché perche spiega spiegami dimmi descrivi riassumi documento documenti secondo'.split())
 
 
 def chunks(text):
@@ -73,6 +73,7 @@ class Knowledge:
                 'source_name': "TEXT NOT NULL DEFAULT ''",
                 'source_type': "TEXT NOT NULL DEFAULT 'note'",
                 'warnings': "TEXT NOT NULL DEFAULT ''",
+                'updated': "TEXT NOT NULL DEFAULT ''",
             }.items():
                 if name not in columns:
                     db.execute(f'ALTER TABLE documents ADD COLUMN {name} {declaration}')
@@ -94,7 +95,7 @@ class Knowledge:
         return self.add_sections(title, [('Text',content)], category, visibility)
 
     def add_sections(self, title, sections, category='Uncategorized', visibility='restricted',
-                     source_name='', source_type='note', warnings=''):
+                     source_name='', source_type='note', warnings='', *, replace_id=None):
         title = title.strip()
         if not title or len(title)>160 or any(ord(c)<32 for c in title):
             raise ValueError('Use a title of 1–160 characters without control characters.')
@@ -104,17 +105,33 @@ class Knowledge:
         if not content or len(content)>MAX_IMPORTED_TEXT or '\x00' in content:
             raise ValueError('Extracted text must contain 1–2,000,000 characters without NUL bytes.')
         parts = [(location,p) for location,text in sections for p in chunks(text)]
-        key = uuid.uuid4().hex
+        key = replace_id or uuid.uuid4().hex
+        now = datetime.now(timezone.utc).isoformat(timespec='microseconds')
         with self.connect() as db:
-            db.execute('''INSERT INTO documents(id,title,content,created,chunks,category,visibility,source_name,source_type,warnings)
-                VALUES (?,?,?,?,?,?,?,?,?,?)''', (key,title,content,datetime.now(timezone.utc).isoformat(timespec='seconds'),len(parts),category,visibility,source_name,source_type,warnings))
+            if replace_id is not None:
+                db.execute('BEGIN IMMEDIATE')
+                old = db.execute('SELECT title,category,visibility FROM documents WHERE id=?',(key,)).fetchone()
+                if old is None:
+                    raise ValueError('Document not found.')
+                db.execute('DELETE FROM passages WHERE doc_id=?',(key,))
+                db.execute('DELETE FROM passage_locations WHERE doc_id=?',(key,))
+                db.execute("UPDATE documents SET content=?,chunks=?,source_name=?,source_type=?,warnings=?,updated=?,visibility='restricted' WHERE id=?",
+                           (content,len(parts),source_name,source_type,warnings,now,key))
+                title = old['title']
+            else:
+                db.execute("""INSERT INTO documents(id,title,content,created,chunks,category,visibility,source_name,source_type,warnings,updated)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?)""", (key,title,content,now,len(parts),category,visibility,source_name,source_type,warnings,now))
             db.executemany('INSERT INTO passages(doc_id,chunk_no,title,content) VALUES (?,?,?,?)', ((key,i,title,p) for i,(_,p) in enumerate(parts,1)))
             db.executemany('INSERT INTO passage_locations VALUES (?,?,?)', ((key,i,loc) for i,(loc,_) in enumerate(parts,1)))
         return key
 
-    def list(self):
+    def list(self, category=None):
         with self.connect() as db:
-            return [dict(r) for r in db.execute('''SELECT id,title,length(content) AS characters,created,chunks,category,visibility,source_name,source_type,warnings FROM documents ORDER BY created DESC,id''')]
+            sql = 'SELECT id,title,length(content) AS characters,created,updated,chunks,category,visibility,source_name,source_type,warnings FROM documents'
+            args = []
+            if category is not None:
+                sql += ' WHERE category=?'; args.append(category)
+            return [dict(r) for r in db.execute(sql+' ORDER BY created DESC,id',args)]
 
     def get(self, key):
         with self.connect() as db:
@@ -126,7 +143,7 @@ class Knowledge:
     def update_metadata(self,key,category,visibility):
         category,visibility = metadata(category,visibility)
         with self.connect() as db:
-            if db.execute('UPDATE documents SET category=?,visibility=? WHERE id=?',(category,visibility,key)).rowcount != 1:
+            if db.execute('UPDATE documents SET category=?,visibility=?,updated=? WHERE id=?',(category,visibility,datetime.now(timezone.utc).isoformat(timespec='microseconds'),key)).rowcount != 1:
                 raise ValueError('Document not found.')
 
     def delete(self,key):
@@ -136,16 +153,18 @@ class Knowledge:
             db.execute('DELETE FROM passages WHERE doc_id=?',(key,))
             db.execute('DELETE FROM passage_locations WHERE doc_id=?',(key,))
 
-    def search(self, query, document_id=None, category=None):
+    def search(self, query, document_id=None, category=None, *, shareable_only=False):
         expression = match_expression(query)
         if not expression:
             return []
         with self.connect() as db:
-            sql = '''SELECT p.doc_id,p.chunk_no,p.title,p.content,d.category,d.visibility,d.source_type,
+            sql = '''SELECT p.doc_id,p.chunk_no,p.title,p.content,d.category,d.visibility,d.source_type,d.updated,
                 COALESCE(l.location,'Text') AS location FROM passages p JOIN documents d ON d.id=p.doc_id
                 LEFT JOIN passage_locations l ON l.doc_id=p.doc_id AND l.chunk_no=p.chunk_no
                 WHERE passages MATCH ?'''
             args = [expression]
+            if shareable_only:
+                sql += " AND d.visibility IN ('public','personal')"
             if document_id:
                 sql += ' AND p.doc_id=?'
                 args.append(document_id)

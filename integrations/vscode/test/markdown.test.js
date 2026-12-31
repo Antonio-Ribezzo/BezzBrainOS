@@ -93,3 +93,25 @@ test('chat header reuses the theme-aware Activity Bar silhouette',()=>{
 });
 
 test('workspace panel shows metadata and sends only snapshot identifier',()=>{const w=webview();w.receive({type:'pending_workspace',proposal:{id:'demo',reviewed:true,kind:'Workspace context',files:[{label:'pricing.py',lines:'1–6'}]}});assert.equal(w.by('workspace-panel').hidden,false);assert.match(w.by('workspace-files').textContent,/pricing.py/);w.by('workspace-send').onclick();assert.equal(w.messages.at(-1).op,'workspace_send');assert.equal(w.messages.at(-1).id,'demo');assert.equal(w.messages.at(-1).question,undefined);w.receive({type:'pending_workspace',proposal:null});assert.equal(w.by('workspace-panel').hidden,true);});
+
+test('library catalog renders hostile text inertly and sends only identifiers for mutations',()=>{
+  const w=webview();w.by('tab-memory').onclick();assert.equal(w.messages.at(-1).op,'library_list');
+  w.receive({type:'library_rows',kind:'memory',rows:[{id:'one',snapshot:'hash',domain:'study',category:'preferences',content:'<script>private statement</script>',visibility:'restricted',manual_source:true,updated:'today'}]});
+  assert.match(w.by('library-rows').textContent,/<script>private statement<\/script>/);assert.equal(w.by('library-rows').find('script').length,0);
+  w.by('library-rows').find('button').find(b=>b.textContent==='Delete').onclick();assert.equal(w.messages.at(-1).op,'library_delete');assert.equal(w.messages.at(-1).id,'one');assert.equal(w.messages.at(-1).snapshot,'hash');assert.equal(w.messages.at(-1).content,undefined);
+  w.by('tab-assistant').onclick();assert.equal(w.by('library-rows').children.length,0);
+});
+test('library review panel requires matching snapshot ID; discovery removes pending turn',()=>{
+  const w=webview();w.by('tab-knowledge').onclick();w.receive({type:'library_pending',proposal:{id:'proposal',kind:'knowledge',reviewed:true}});
+  assert.equal(w.by('library-approval').hidden,false);w.by('library-send').onclick();assert.equal(w.messages.at(-1).op,'library_send');assert.equal(w.messages.at(-1).id,'proposal');
+  w.receive({type:'library_pending',proposal:null});assert.equal(w.by('library-approval').hidden,true);
+  w.by('tab-assistant').onclick();w.receive({type:'pending',question:'I prefer learning.',restoreDraft:true});w.receive({type:'discovery_result',text:'Local only'});assert.equal(w.by('chat').children.length,0);
+});
+test('memory quality controls are scoped and reaffirmation passes only record identity',()=>{
+  const w=webview();w.by('tab-memory').onclick();w.by('library-domain').value='study';w.by('library-audit').onclick();
+  assert.equal(w.messages.at(-1).op,'library_audit');assert.equal(w.messages.at(-1).domain,'study');
+  w.receive({type:'library_rows',kind:'memory',rows:[{id:'one',snapshot:'hash',domain:'study',category:'preferences',content:'Statement',visibility:'restricted',manual_source:true,updated:'today',reviewed_at:'confirmed today'}]});
+  assert.match(w.by('library-rows').textContent,/Reviewed confirmed today/);
+  w.by('library-rows').find('button').find(b=>b.textContent==='Still current').onclick();assert.equal(w.messages.at(-1).op,'library_reaffirm');assert.equal(w.messages.at(-1).snapshot,'hash');assert.equal(w.messages.at(-1).content,undefined);
+  w.by('tab-knowledge').onclick();assert.equal(w.by('library-audit').hidden,true);
+});

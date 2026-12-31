@@ -81,3 +81,19 @@ raise SystemExit(b.main())`;
   const result=await run.promise;
   assert.deepEqual(updates,['First','First second']);assert.equal(result.text,'First second final');assert.equal(result.stream.updates,2);assert.equal(result.stream.runs[0].delta_updates,2);assert.equal(result.stream.runs[0].secret,undefined);assert.equal(result.stream.runs[0].sessionID,undefined);assert.equal(result.calls.length,1);
 });
+
+test('real stdio library catalog and mutation share persistent local data without inference',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz library '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const repo=path.resolve(__dirname,'../../..');
+  for(const name of ['bezzbrainos','cloud-workspace'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
+  const spec=launchSpec(root);
+  const init=require('node:child_process').spawnSync(spec.exe,['-B','-m','bezzbrainos','--init'],{cwd:root,encoding:'utf8',timeout:20000});
+  assert.equal(init.status,0,init.stdout+init.stderr);
+  const call=req=>runBridge(root,req).promise;
+  await call({op:'memory_add',domain:'study',category:'preferences',content:'Prefer accounting exercises.',confirmed:true});
+  const row=(await call({op:'memory_catalog'})).rows[0];assert.equal(row.content,'Prefer accounting exercises.');assert.equal(row.visibility,'restricted');
+  const session=(await call({op:'sessions'})).active;
+  const discovery=await call({op:'ask',session,question:'I prefer learning through practical examples.',share_current:false,confirmed:false});assert.equal(discovery.discovery.candidates.length,1);
+  await call({op:'memory_delete',id:row.id,snapshot:row.snapshot,confirmed:true});assert.deepEqual((await call({op:'memory_catalog'})).rows,[]);
+  assert.equal((await call({op:'budget'})).calls_started,0);
+});

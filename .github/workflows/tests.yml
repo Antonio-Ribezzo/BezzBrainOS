@@ -25,10 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python -m pip install -r requirements-terminal.txt
+      - run: python -m pip install -r requirements-terminal.txt -r requirements-documents.txt
       - run: python -B -m unittest -q
       - run: python -B -m benchmarks.context
-      - run: node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js integrations/vscode/test/workspace_context.test.js integrations/vscode/test/git_context.test.js integrations/vscode/test/autonomous_context.test.js
+      - run: node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js integrations/vscode/test/markdown.test.js integrations/vscode/test/workspace_context.test.js integrations/vscode/test/git_context.test.js integrations/vscode/test/autonomous_context.test.js integrations/vscode/test/library_ui.test.js
       - name: POSIX launcher syntax and local startup
         if: runner.os != 'Windows'
         shell: bash

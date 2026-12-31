@@ -24,11 +24,11 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.17.9 | Authorized automatic context retrieval | Implemented; desktop acceptance pending |
 | v0.18 | Adaptive Quota Manager | CLI live acceptance and commit/push reported; live escalation and cross-platform acceptance pending |
 | v0.19.0 | Structured Personal Memory | Commit/push and local catalog acceptance reported; edit/removal acceptance pending |
-| v0.19.1 | Intelligent Memory Retrieval | Implemented; live acceptance pending |
-| v0.19.2 | Automatic Memory Discovery | Planned |
-| v0.19.3 | Knowledge Library Evolution | Planned |
-| v0.19.4 | Memory Management UI | Planned |
-| v0.19.5 | Long-Term Memory Optimization | Planned |
+| v0.19.1 | Intelligent Memory Retrieval | Live reviewed Luna answer and subsequent public isolation reported; committed and tagged |
+| v0.19.2 | Automatic Memory Discovery | Terminal review implemented; live acceptance pending; dedicated IDE UI deferred |
+| v0.19.3 | Knowledge Library Evolution | Terminal import, index management and reviewed retrieval implemented; live acceptance pending |
+| v0.19.4 | Memory Management UI | Implemented; desktop acceptance pending |
+| v0.19.5 | Long-Term Memory Optimization | Local audit and explicit freshness review implemented; desktop acceptance and v0.19 consolidation pending |
 | v0.20 | University & Learning Skills | Planned |
 | v0.21 | Entrepreneurship & Research Skills | Planned |
 | v0.22 | Personal Planning & Goal Management | Planned |

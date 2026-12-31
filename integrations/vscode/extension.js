@@ -8,10 +8,11 @@ const {capture,createProposal,validate,matchesDiff,applyReviewed,lineSummary}=re
 const workspaceContext=require('./workspace_context');
 const gitContext=require('./git_context');
 const autoContext=require('./autonomous_context');
+const libraryUI=require('./library_ui');
 let provider;
 
 class Assistant {
-  constructor(context){this.context=context;this.root=context.globalState.get('trustedCore');this.key=null;this.run=null;this.busy=false;this.view=null;this.diffs=new Map();this.proposal=null;this.proposalTimer=null;this.workspacePreview=null;this.workspaceTimer=null;}
+  constructor(context){this.context=context;this.root=context.globalState.get('trustedCore');this.key=null;this.run=null;this.busy=false;this.view=null;this.diffs=new Map();this.proposal=null;this.proposalTimer=null;this.workspacePreview=null;this.workspaceTimer=null;this.libraryPending=null;this.libraryTimer=null;}
   send(message){if(this.view)this.view.webview.postMessage(message);}
   clearProposal(){
     if(this.proposalTimer){clearTimeout(this.proposalTimer);this.proposalTimer=null;}
@@ -102,7 +103,7 @@ class Assistant {
     const root=fs.realpathSync(picked[0].fsPath);launchSpec(root);
     const choice=await vscode.window.showWarningMessage('Execute the local BezzBrainOS core from this directory?',{modal:true,detail:root+'\nOnly choose an installation you trust. Do not select an arbitrary project.'},'Trust installation');
     if(choice!=='Trust installation')return;
-    this.root=root;this.key=null;this.clearProposal();this.clearWorkspace();await this.context.globalState.update('trustedCore',root);
+    this.root=root;this.key=null;this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);await this.context.globalState.update('trustedCore',root);
     if(this.view)await this.refresh();
     }finally{this.busy=false;this.send({type:'busy',value:false});}
   }
@@ -112,7 +113,7 @@ class Assistant {
     view.webview.options={enableScripts:true,localResourceRoots:[media]};
     const nonce=crypto.randomBytes(24).toString('base64');
     const uri=name=>view.webview.asWebviewUri(vscode.Uri.joinPath(media,name));
-    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><span class="chat-brand-icon" aria-hidden="true"></span><strong>BezzBrainOS</strong></header><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button><button id="workspace-ask" class="secondary">Ask workspace…</button><button id="workspace-auto" class="secondary">Auto context…</button><button id="git-review" class="secondary">Review staged diff…</button><button id="run-test" class="secondary">Run test task…</button></div><div id="status" role="status" aria-live="polite"></div><details id="stream-status" hidden><summary id="stream-summary"></summary><small id="stream-details"></small></details><div id="context-recovery" hidden><small>Earlier restricted context remains local. Restate any needed public details before retrying.</small><button id="recover-context" class="secondary">Reset public context…</button></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><section id="workspace-panel" aria-label="Workspace context" hidden><strong id="workspace-title">Workspace context</strong><small id="workspace-files"></small><small>Review the exact snapshot. Send authorizes one transfer to Luna and local conversation storage; no automatic reuse.</small><div class="toolbar"><button id="workspace-review" class="secondary">Review context</button><button id="workspace-send">Send reviewed evidence</button><button id="workspace-discard" class="secondary">Cancel</button></div></section><small id="workspace-feedback" role="status" aria-live="polite"></small><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div><small id="copy-feedback" role="status" aria-live="polite"></small></div><script nonce="${nonce}" src="${uri('markdown.js')}"></script><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
+    view.webview.html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${view.webview.cspSource}; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${uri('chat.css')}"></head><body><header><span class="chat-brand-icon" aria-hidden="true"></span><strong>BezzBrainOS</strong></header><nav class="toolbar" aria-label="BezzBrainOS sections"><button id="tab-assistant">Assistant</button><button id="tab-memory" class="secondary">Memory</button><button id="tab-knowledge" class="secondary">Knowledge</button></nav><section id="assistant-view"><div class="toolbar"><button id="setup">Setup</button><button id="refresh">Refresh</button><button id="new">New</button></div><label for="sessions">Conversation</label><select id="sessions"></select><div class="toolbar"><select id="tier" aria-label="Maximum cloud tier"><option>luna</option><option>terra</option><option selected>sol</option><option>astra</option></select><button id="cloud">Enable cloud</button><button id="local">Disable cloud</button><button id="boundary">Reset public context</button><button id="usage">Budget</button><button id="workspace-ask" class="secondary">Ask workspace…</button><button id="workspace-auto" class="secondary">Auto context…</button><button id="git-review" class="secondary">Review staged diff…</button><button id="run-test" class="secondary">Run test task…</button></div><div id="status" role="status" aria-live="polite"></div><details id="stream-status" hidden><summary id="stream-summary"></summary><small id="stream-details"></small></details><div id="context-recovery" hidden><small>Earlier restricted context remains local. Restate any needed public details before retrying.</small><button id="recover-context" class="secondary">Reset public context…</button></div><div id="conversation-scroll"><main id="chat" aria-label="Conversation"></main><div id="preview" hidden></div></div><section id="approval-panel" aria-label="Pending change"><strong>Pending change</strong><div id="edit-empty">No pending changes</div><div id="edit-details" hidden><div id="edit-file"></div><small id="edit-summary"></small><div class="toolbar"><button id="review-edit" class="secondary" disabled>Review diff</button><button id="apply-edit" disabled>Apply</button><button id="discard-edit" class="secondary" disabled>Discard</button></div></div><div id="edit-feedback" role="status" aria-live="polite"></div></section><section id="workspace-panel" aria-label="Workspace context" hidden><strong id="workspace-title">Workspace context</strong><small id="workspace-files"></small><small>Review the exact snapshot. Send authorizes one transfer to Luna and local conversation storage; no automatic reuse.</small><div class="toolbar"><button id="workspace-review" class="secondary">Review context</button><button id="workspace-send">Send reviewed evidence</button><button id="workspace-discard" class="secondary">Cancel</button></div></section><small id="workspace-feedback" role="status" aria-live="polite"></small><div id="composer"><label for="prompt">Request</label><textarea id="prompt" rows="4" placeholder="Ask a question…"></textarea><div class="toolbar"><button id="send">Send</button><button id="stop" disabled>Stop</button></div><small id="copy-feedback" role="status" aria-live="polite"></small></div></section><section id="library-view" hidden aria-label="Local library"><strong id="library-title"></strong><small>Local catalog · No automatic cloud sharing</small><label for="library-filter">Search catalog</label><input id="library-filter" type="search" maxlength="400" placeholder="Filter by text or title"><label for="library-domain">Domain or project</label><select id="library-domain"></select><label for="library-category">Memory category</label><select id="library-category"></select><div class="toolbar"><button id="library-reload" class="secondary">Refresh</button><button id="library-create">Add</button><button id="library-audit" class="secondary">Audit memory</button><button id="library-search" class="secondary">Search excerpts</button><button id="library-ask" class="secondary">Ask using evidence</button></div><div id="library-approval" hidden><strong>Reviewed evidence</strong><small>Read library-review.txt before authorizing one transfer to Luna.</small><div class="toolbar"><button id="library-review" class="secondary">Review context</button><button id="library-send">Send reviewed evidence</button><button id="library-discard" class="secondary">Cancel</button></div></div><small id="library-feedback" role="status" aria-live="polite"></small><div id="library-rows"></div></section><script nonce="${nonce}" src="${uri('markdown.js')}"></script><script nonce="${nonce}" src="${uri('chat.js')}"></script></body></html>`;
     const sub=view.webview.onDidReceiveMessage(m=>this.handle(m).catch(e=>this.error(e)));
     view.onDidDispose(()=>{sub.dispose();if(this.view===view)this.view=null;});
   }
@@ -121,13 +122,13 @@ class Assistant {
     if(!vscode.workspace.isTrusted)throw Error('Workspace Trust required.');
     if(!this.root)throw Error('Use Setup to select your trusted core installation.');
     this.run=runBridge(this.root,req,event=>{if(preview)this.send(event);});
-    this.send({type:'cancellable',value:req.op==='ask'});
+    this.send({type:'cancellable',value:['ask','memory_send','knowledge_send'].includes(req.op)});
     try{return await this.run.promise;}finally{this.run=null;this.send({type:'cancellable',value:false});}
   }
   async refresh(){
     if(!this.root){this.send({type:'status',text:'Select the trusted core installation using Setup.'});return;}
     const data=await this.call({op:'sessions'});
-    if(!data.sessions.some(s=>s.id===this.key)){if(this.key!==data.active){this.clearProposal();this.clearWorkspace();}this.key=data.active;}
+    if(!data.sessions.some(s=>s.id===this.key)){if(this.key!==data.active){this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);}this.key=data.active;}
     this.send({type:'sessions',sessions:data.sessions,selected:this.key});
     await this.history();
   }
@@ -144,7 +145,7 @@ class Assistant {
       await vscode.env.clipboard.writeText(m.text);
       this.send({type:'copy_feedback',text:'Code copied to clipboard.'});return;
     }
-    if(m.op==='refresh'){this.send({type:'busy',value:this.busy});this.publishProposal();this.publishWorkspace();}
+    if(m.op==='refresh'){this.send({type:'busy',value:this.busy});this.publishProposal();this.publishWorkspace();libraryUI.publishReview(this);}
     if(['workspace_review','workspace_send','workspace_discard'].includes(m.op)){if(typeof m.id!=='string')throw Error('Missing evidence identifier.');try{await this.workspaceAction(m.op,m.id);}finally{this.publishWorkspace();this.send({type:'busy',value:this.busy});}return;}
     if(['review_edit','apply_edit','discard_edit'].includes(m.op)){
       try{
@@ -164,12 +165,13 @@ class Assistant {
     if(m.op==='run_test'){await this.runTestTask();return;}
     this.busy=true;this.send({type:'busy',value:true});
     try{
+      if(libraryUI.ops.has(m.op)){await libraryUI.handleLibrary(this,m,vscode);return;}
       if(m.op==='refresh'){await this.refresh();return;}
       if(m.op==='new'){
         const title=await vscode.window.showInputBox({prompt:'New conversation title',value:'New conversation',validateInput:v=>v.trim()&&v.length<=120?null:'Enter 1–120 characters.'});
-        if(title){const s=await this.call({op:'new',title});this.clearProposal();this.clearWorkspace();this.key=s.id;await this.refresh();}return;
+        if(title){const s=await this.call({op:'new',title});this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);this.key=s.id;await this.refresh();}return;
       }
-      if(m.op==='select'&&typeof m.session==='string'){await this.call({op:'resume',session:m.session});if(this.key!==m.session){this.clearProposal();this.clearWorkspace();}this.key=m.session;await this.history();return;}
+      if(m.op==='select'&&typeof m.session==='string'){await this.call({op:'resume',session:m.session});if(this.key!==m.session){this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);}this.key=m.session;await this.history();return;}
       if(!this.key)throw Error('Select a conversation first.');
       if(m.op==='usage'){
         let b=await this.call({op:'budget'});
@@ -188,17 +190,18 @@ class Assistant {
       }
       if(m.op==='boundary'){
         if(await vscode.window.showWarningMessage('Reset the public context window?',{modal:true,detail:'Previous turns remain local and will not be sent to a model.'},'Reset context')!=='Reset context')return;
-        await this.call({op:'public_boundary',session:this.key,confirmed:true});this.clearProposal();this.clearWorkspace();await this.history();return;
+        await this.call({op:'public_boundary',session:this.key,confirmed:true});this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);await this.history();return;
       }
       if(m.op==='cloud'||m.op==='local'){
         const tier=m.op==='local'?'luna':m.tier;
         if(!['luna','terra','sol','astra'].includes(tier))throw Error('Unknown tier.');
         if(m.op==='cloud'&&await vscode.window.showWarningMessage('Authorize eligible non-confidential requests and public history through OpenCode?',{modal:true,detail:`Maximum tier: ${tier}. Up to two calls per prompt. Verify subscription sign-in and billing. No quota exemption.`},'Authorize')!=='Authorize')return;
-        await this.call({op:'consent',session:this.key,enabled:m.op==='cloud',tier,confirmed:true});if(m.op==='local'){this.clearProposal();this.clearWorkspace();}await this.history();return;
+        await this.call({op:'consent',session:this.key,enabled:m.op==='cloud',tier,confirmed:true});if(m.op==='local'){this.clearProposal();this.clearWorkspace();libraryUI.clearReview(this);}await this.history();return;
       }
       if(m.op==='ask'&&typeof m.question==='string'&&m.question.trim()&&m.question.length<=12000){
-        this.clearWorkspace();this.send({type:'pending',question:m.question,restoreDraft:true});
+        this.clearWorkspace();libraryUI.clearReview(this);this.send({type:'pending',question:m.question,restoreDraft:true});
         const result=await this.call({op:'ask',session:this.key,question:m.question,share_current:false,confirmed:false},true);
+        if(result.discovery){await libraryUI.reviewDiscovery(this,result.discovery,vscode);return;}
         this.send({type:'answer',result});await this.history();if(result.isolated_turns)this.send({type:'context_notice',text:`Privacy: ${result.isolated_turns} earlier turn(s) excluded from cloud context.`});return;
       }
       throw Error('Invalid operation.');
@@ -384,5 +387,5 @@ function activate(context){
     vscode.commands.registerCommand('bezzbrainos.applyProposal',()=>provider.applyProposal().catch(e=>provider.error(e))),
     vscode.commands.registerCommand('bezzbrainos.discardProposal',()=>{try{provider.discardProposal();}catch(e){provider.error(e);}}));
 }
-function deactivate(){if(provider?.run)provider.run.cancel();provider?.diffs.clear();if(provider){provider.clearProposal();provider.clearWorkspace();}}
+function deactivate(){if(provider?.run)provider.run.cancel();provider?.diffs.clear();if(provider){provider.clearProposal();provider.clearWorkspace();libraryUI.clearReview(provider);}}
 module.exports={activate,deactivate};

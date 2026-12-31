@@ -46,6 +46,10 @@ def init_tables(db):
         fact_id TEXT PRIMARY KEY REFERENCES personal_facts(id) ON DELETE CASCADE,
         domain TEXT NOT NULL CHECK(domain IN ('general','life','study','work','business'))
     );
+    CREATE TABLE IF NOT EXISTS personal_fact_reviews (
+        fact_id TEXT PRIMARY KEY REFERENCES personal_facts(id) ON DELETE CASCADE,
+        reviewed_at TEXT NOT NULL
+    );
     INSERT OR IGNORE INTO personal_fact_sources(fact_id,source_type,source_key,turn_id)
         SELECT id,'turn','turn:' || origin_turn,origin_turn
         FROM personal_facts WHERE origin_turn IS NOT NULL;
@@ -249,10 +253,11 @@ class PersonalMemory:
             raise ValueError('Invalid memory search.')
         with self.memory.connect() as db:
             rows = db.execute("""SELECT f.id,f.category,f.content,f.visibility,f.created,f.updated,
-                COALESCE(d.domain,'general') AS domain,
+                COALESCE(d.domain,'general') AS domain, r.reviewed_at,
                 (SELECT COUNT(*) FROM personal_fact_sources s WHERE s.fact_id=f.id AND s.source_type='turn') AS turn_sources,
                 EXISTS(SELECT 1 FROM personal_fact_sources s WHERE s.fact_id=f.id AND s.source_type='manual') AS manual_source
                 FROM personal_facts f LEFT JOIN personal_fact_details d ON d.fact_id=f.id
+                LEFT JOIN personal_fact_reviews r ON r.fact_id=f.id
                 ORDER BY f.updated DESC,f.id""")
             return [dict(r) for r in rows if (domain is None or r['domain']==domain)
                     and (category is None or r['category']==category)
@@ -301,10 +306,25 @@ class PersonalMemory:
             # Editing adds an explicit manual confirmation, but keeps prior turn
             # provenance so a local-only origin can never be forgotten by editing.
             record_source(db, key, None)
+            db.execute('DELETE FROM personal_fact_reviews WHERE fact_id=?',(key,))
             db.execute('UPDATE personal_facts SET category=?,content=?,normalized=?,visibility=?,updated=? WHERE id=?',(category,content,norm,visibility,timestamp(),key))
             if domain is not None:
                 set_domain_row(db,key,domain)
         return self.get(key)
+
+    def reaffirm(self,key,expected,*,confirmed=False):
+        """Record freshness only, without modifying content, visibility or provenance."""
+        if confirmed is not True:
+            raise ValueError('Explicit local confirmation required.')
+        with self.memory.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            # Reserved writer lock prevents concurrent modification while the
+            # catalog view is re-read and the displayed snapshot checked.
+            if self.describe(key)!=expected:
+                raise ValueError('Memory changed. Review the current record again.')
+            reviewed_at=datetime.now(timezone.utc).isoformat(timespec='microseconds')
+            db.execute('INSERT INTO personal_fact_reviews VALUES (?,?) ON CONFLICT(fact_id) DO UPDATE SET reviewed_at=excluded.reviewed_at', (key,reviewed_at))
+        return self.describe(key)
 
     def delete(self,key):
         with self.memory.connect() as db:

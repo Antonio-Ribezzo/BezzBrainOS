@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.19.5 — Long-Term Memory Optimization
+
+- Add local bilingual lexical memory audit: possible duplicates, explicit polarity/numeric conflicts and review-due records, scoped by domain and configurable age threshold. Suggestions only; no automatic resolution.
+- Add explicit reaffirmation and an additive review-date table. Edits invalidate the prior date, deletion cascades; reaffirmation does not modify content, privacy, provenance, ranking or cloud authorization.
+- Expose audit and reaffirmation in the terminal and VS Code with existing confirmation and stale-record safeguards. Update help, completion, documentation and tests. No new dependencies or provider calls for quality checks.
+
+## v0.19.4 — Memory Management UI
+
+- Add local Memory and Knowledge pages, native record management and separately reviewed one-shot cloud requests in VS Code.
+
+## v0.19.3 — Knowledge Library Evolution
+
+- Import trusted local UTF-8 TXT/Markdown, DOCX main-body text and optional text PDFs; preserve physical page, paragraph, table-row and line-range references. Reuse bounded SQLite FTS5 chunk retrieval.
+- Add local catalog filtering, metadata inspection, confirmed reclassification, refresh and deletion. Refresh atomically replaces index content under the same ID and resets visibility to restricted. Source-linked conversations are locked before restrictive changes, replacement or removal.
+- Add `/knowledge-ask` with document/category scope, exact snapshot review, budget/consent checks, stale snapshot rejection and one Luna attempt. Record source references; exclude the resulting turn from automatic cloud reuse.
+- Recognize common study/studies/studying and Italian study variants; retain no-match behavior for unrelated queries. Update help, completion, command reference and tests. Optional PDF parser only; no mandatory dependencies.
+
+## v0.19.2 — Automatic Memory Discovery
+
+- Propose restricted local memories from short, recognized English/Italian declaration-only terminal input. No silent storage, no model call; review Save/Edit/Ignore separately for each candidate.
+- Infer a domain and category conservatively, skip equivalent existing declarations, and refuse automatic discovery in private sessions. Recognized mixed tasks remain local and require restatement.
+- Accept case-insensitive terminal YES confirmations and report cancelled cloud authorization. Check session consent and local budgets before displaying a memory sharing preview.
+- Clarify the task-language instruction for reviewed memory requests. Update command reference and tests. No new dependency or database schema.
+
 ## v0.19.1 — Intelligent Memory Retrieval
 
 - Add local bilingual lexical ranking with optional domain scope, category cues and bounded evidence.

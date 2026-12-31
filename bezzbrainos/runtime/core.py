@@ -7,8 +7,11 @@ from dataclasses import dataclass
 import json, re, time, uuid
 from bezzbrainos.storage.memory import Memory
 from bezzbrainos.storage.personal_memory import PersonalMemory, candidates
+from bezzbrainos.storage.memory_discovery import contains_declaration
 from bezzbrainos.storage.memory_retrieval import MemoryReview, prepare as prepare_memory_review
-from bezzbrainos.storage.knowledge import Knowledge, select_references
+from bezzbrainos.storage.knowledge import Knowledge, select_references, metadata
+from bezzbrainos.storage.document_import import extract
+from bezzbrainos.storage.knowledge_review import KnowledgeReview, prepare as prepare_knowledge_review, footer as knowledge_footer
 from bezzbrainos.tools.execution_engine import parse_request, numeric_answer, MAX_RESULTS
 from bezzbrainos.tools.semantic_tools import TOOLS, instructions, parse_proposal, render_result, interpreted_label, InvalidProposal
 from bezzbrainos.runtime.cloud_policy import CloudPolicy, public_calculation, question_block_reason, LOCAL_CONTEXT, DATA_SHAPE
@@ -275,9 +278,49 @@ class Core:
             raise
         self.ledger.finish(run,'completed',time.monotonic()-start,reply.usage)
         return reply.text
-    def prepare_memory(self,key,question,domain=None):
-        self.memory.get(key)
+    def import_document(self,path,*,replace_id=None):
+        doc=extract(path)
+        title=doc.title
+        if replace_id is not None:
+            old=self.knowledge.get(replace_id);title=old['title']
+            # Lock old source-linked sessions first, and never auto-authorize
+            # replacement content for cloud sharing.
+            self.memory.lock_source_conversations(replace_id)
+        return self.knowledge.add_sections(title,doc.sections,source_name=doc.source_name,
+                    source_type=doc.source_type,warnings=doc.warnings,replace_id=replace_id)
+
+    def document_metadata(self,key,category,visibility):
+        category,visibility=metadata(category,visibility)
+        old=self.knowledge.get(key)
+        levels={'restricted':0,'personal':1,'public':2}
+        if levels[visibility] < levels[old['visibility']]:
+            self.memory.lock_source_conversations(key)
+        self.knowledge.update_metadata(key,category,visibility)
+
+    def delete_document(self,key):
+        self.knowledge.get(key)
+        self.memory.lock_source_conversations(key)
+        self.knowledge.delete(key)
+
+    def prepare_knowledge(self,key,question,document_id=None,category=None):
         self.personal.reconcile()
+        if self.memory.get(key)['private'] or not self.session_policy(key)['cloud']:
+            raise Blocked('Document sharing requires a cloud-authorized non-private session. No review or cloud call.')
+        if not self.budget()['allowed']:
+            raise Blocked('Cloud budget reached or global Local Only enabled. No review or cloud call.')
+        return prepare_knowledge_review(self.knowledge,key,question,document_id,category)
+
+    def ask_knowledge(self,key,review,*,confirmed=False):
+        if not confirmed or not isinstance(review,KnowledgeReview) or review.session != key:
+            raise Blocked('Document sharing requires explicit confirmation of this session snapshot.')
+        return self.ask(key,review.payload,share_current=True,confirmed=True,knowledge_review=review)
+
+    def prepare_memory(self,key,question,domain=None):
+        self.personal.reconcile()
+        if self.memory.get(key)['private'] or not self.session_policy(key)['cloud']:
+            raise Blocked('Memory sharing requires a cloud-authorized non-private session. No review or cloud call.')
+        if not self.budget()['allowed']:
+            raise Blocked('Cloud budget reached or global Local Only enabled. No review or cloud call.')
         return prepare_memory_review(self.personal,key,question,domain)
 
     def ask_memory(self,key,review,*,confirmed=False):
@@ -285,7 +328,7 @@ class Core:
             raise Blocked('Memory sharing requires explicit confirmation of this session snapshot.')
         return self.ask(key,review.payload,share_current=True,confirmed=True,memory_review=review)
 
-    def ask(self,key,question,*,share_current=False,confirmed=False,memory_review=None):
+    def ask(self,key,question,*,share_current=False,confirmed=False,memory_review=None,knowledge_review=None):
         check_cancelled=getattr(self.adapter,"check_cancelled",lambda:None)
         check_cancelled()
         start=time.monotonic();question=question.strip()
@@ -293,8 +336,15 @@ class Core:
         if not question or len(question)>12000:raise ValueError('Empty or oversized request.')
         self.personal.reconcile()
         session=self.memory.get(key);policy=self.session_policy(key)
-        reviewed_items=[]
-        if memory_review is not None:
+        reviewed_items=[]; reviewed_sources=[]
+        if knowledge_review is not None:
+            if not (memory_review is None and share_current and confirmed and isinstance(knowledge_review,KnowledgeReview) and knowledge_review.session==key):
+                raise Blocked('Invalid document review authorization.')
+            current=self.prepare_knowledge(key,knowledge_review.question,knowledge_review.document_id,knowledge_review.category)
+            if current!=knowledge_review or question!=current.payload:
+                raise Blocked('Document snapshot changed. Review again before sending.')
+            reviewed_sources=json.loads(current.fingerprint)
+        elif memory_review is not None:
             if not (share_current and confirmed and isinstance(memory_review,MemoryReview) and memory_review.session==key):
                 raise Blocked('Invalid memory review authorization.')
             current=prepare_memory_review(self.personal,key,memory_review.question,memory_review.domain)
@@ -309,7 +359,7 @@ class Core:
         history=[];isolated=0
         if not share_current:
             # Current-prompt privacy checks are independent of any history reset.
-            if LOCAL_CONTEXT.search(question) or DATA_SHAPE.search(question) or PRIVATE.search(question) or candidates(question) or len(question)>1600:
+            if LOCAL_CONTEXT.search(question) or DATA_SHAPE.search(question) or PRIVATE.search(question) or candidates(question) or contains_declaration(question) or len(question)>1600:
                 raise Blocked('Potentially restricted, multiline or oversized request. No cloud call. Rephrase using non-sensitive information.')
             history,isolated=public_context_window([t for t in self.memory.history(key) if t['id']>policy['public_after']],question)
             if not history and question_block_reason(question,[]):
@@ -350,10 +400,12 @@ class Core:
         else:
             answer=final_answer(raw)
             if not answer or len(answer)>32000:raise ValueError('Invalid response length.')
+        if reviewed_sources:
+            answer+=knowledge_footer(reviewed_sources)
         seconds=time.monotonic()-start
         check_cancelled()
         self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud',
-                           personal_items=reviewed_items,reviewed_memory=bool(reviewed_items))
+                           personal_items=reviewed_items,reviewed_memory=bool(reviewed_items),sources=reviewed_sources)
         return TurnResult(answer,model,seconds,tuple(calls),plan.omitted,route_reason=reason,efforts=tuple(efforts),
                           context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars),isolated_turns=isolated,
                           quota_profile=budget['adaptive']['profile'],quota_tiers=tuple(tiers),quota_limited=limited)

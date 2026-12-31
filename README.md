@@ -9,13 +9,17 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.19.1 — Intelligent Memory Retrieval (desktop preview).
+**Current release:** v0.19.5 — Long-Term Memory Optimization (desktop preview).
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
 Adaptive quota management uses local usage counters, optional rolling weighted limits and a configurable escalation profile. It is not a meter of provider subscription allowance. See [Adaptive quota](docs/ADAPTIVE-QUOTA.md).
 
-Structured personal memory supports local domain/category organization, search, inspection, correction and removal. See [Personal memory](docs/PERSONAL-MEMORY.md). No automatic cloud sharing of stored memories is introduced.
+Structured personal memory supports local domain/category organization, search, inspection, correction and removal. In the terminal, recognized standalone English/Italian personal declarations now offer local Save/Edit/Ignore review without invoking a model. See [Personal memory](docs/PERSONAL-MEMORY.md). No automatic cloud sharing of stored memories is introduced.
+
+The local [Knowledge Library](docs/KNOWLEDGE-LIBRARY.md) imports trusted TXT, Markdown, DOCX and text PDFs (optional `pypdf`), maintains a searchable catalog and supports reviewed one-time document excerpts. New and refreshed documents remain restricted until explicitly reclassified.
+
+The local memory quality audit flags possible redundant or conflicting statements and entries due for review. Users can reaffirm freshness, edit or remove a record; no automatic deletion, merge or new inference is introduced.
 
 ## Quick start
 
@@ -61,9 +65,10 @@ The optional local extension connects to the same core using stdio, with shared 
 - [Roadmap](docs/ROADMAP.md)
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Complete command reference (CLI and VS Code)](docs/COMMAND-REFERENCE.md)
+- [Knowledge Library](docs/KNOWLEDGE-LIBRARY.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.19.1.md)
+- [Current release notes](docs/releases/v0.19.5.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)

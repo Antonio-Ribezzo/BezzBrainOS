@@ -48,3 +48,19 @@ Use `/quota`, `/quota balanced`, `/quota saver`, `/quota off` and `/quota-window
 ## Structured personal memory (v0.19.0)
 
 Use `/memory`, `/remember study/goals TEXT`, `/memory study`, `/memory-search TEXT`, `/memory-show ID`, `/memory-edit ID study/goals TEXT` and `/forget ID`. These management operations are local. Use `/memory-find --domain study accounting` for ranked local retrieval or `/memory-ask --domain study Plan the sample accounting module.` for a reviewed one-time Luna request. The optional domain narrows retrieval. Confirm only after inspecting the exact preview. See [Personal memory](PERSONAL-MEMORY.md) for confirmation and deletion semantics.
+
+## Reviewed automatic memory discovery (v0.19.2)
+
+In the terminal, type a standalone statement such as `I prefer learning through practical examples.`. Inspect the proposed domain/category and exact text, then type `Save`, `Edit` or `Ignore`. Edit requires `DOMAIN/CATEGORY TEXT` and a separate confirmation; saved items are restricted manual memories and appear under `/memory`. Review does not create a chat turn or use GPT. Private sessions and recognized mixed or unsupported declarations are not mined; restate independent public tasks separately. The dedicated IDE review remains a future increment. All terminal YES confirmations are case-insensitive. `/memory-ask` requires current cloud consent and budget availability before showing a sharing preview. See [Command Reference](COMMAND-REFERENCE.md) for the complete syntax.
+
+## Knowledge Library (v0.19.3)
+
+Import a trusted local document with `/document-import PATH`, inspect its ID via `/documents`, and search using `/search --document ID QUERY`. TXT, Markdown and DOCX need no extra dependencies; text PDFs require optional `requirements-documents.txt`. New and refreshed documents are restricted. If a document is safe to share, explicitly reclassify it with `/document-meta ID personal CATEGORY`, then use `/knowledge-ask` and confirm the exact excerpt preview. See [Knowledge Library](KNOWLEDGE-LIBRARY.md) and [Command Reference](COMMAND-REFERENCE.md).
+
+## Desktop memory and knowledge management
+
+From the BezzBrainOS sidebar, select **Memory** or **Knowledge**. Both pages use the same local stores as the terminal. Add, edit and delete memories or import, classify, search, refresh and remove document records using native confirmation dialogs. No provider is needed for these operations. The **Ask using evidence** flow previews a fixed read-only snapshot before an explicit send. The current conversation must permit cloud access, and restricted documents cannot be shared. See the [Command Reference](COMMAND-REFERENCE.md) and [VS Code integration guide](VSCODE-INTEGRATION.md).
+
+## Long-term memory review (v0.19.5)
+
+Run `/memory-audit` or `/memory-audit study 30` to see possible redundancies, conflicts and entries due for review. Inspect actual records; similar statements and different numbers may both be valid. Use `/memory-reaffirm ID` to mark a still-current statement, or the existing edit/delete commands to make an explicitly approved change. In VS Code, Memory → **Audit memory** opens the local report, and **Still current** confirms freshness of one record. These operations need no cloud call and do not authorize sharing. See [Personal memory](PERSONAL-MEMORY.md).
