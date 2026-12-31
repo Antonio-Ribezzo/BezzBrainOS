@@ -14,6 +14,8 @@ $shortcut.TargetPath = $env:ComSpec
 $shortcut.Arguments = '/d /c ""' + $launcher + '""'
 $shortcut.WorkingDirectory = $root
 $shortcut.Description = 'BezzBrainOS - Quota-First Personal Assistant'
+$icon = Join-Path $root 'assets\brand\BEZZ.ico'
+if (Test-Path -LiteralPath $icon -PathType Leaf) { $shortcut.IconLocation = $icon + ',0' }
 $shortcut.Save()
 Write-Host "Shortcut created: $shortcutPath"
 if ($AddToPath) {

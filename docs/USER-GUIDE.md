@@ -2,7 +2,7 @@
 
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
-## Install or update to v0.16.1
+## Install or update to v0.16.2
 
 See the [cross-platform installation guide](INSTALLATION.md). Exit via `/exit` and back up `data/` independently before updating. Do not run `--migrate` or `--init` again. Preserve `.git/` and `data/`. The Windows launcher is `bezz.cmd`; on macOS and Linux use `./bezz` after `sh setup.sh`. Run `--status` for local checks and `--plain` for the original display. Optional UI dependencies remain isolated in `.venv`. See [Terminal Edition](TERMINAL-EDITION.md).
 

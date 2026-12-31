@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.16.2 — Brand Integration & Repository Structure
+
+- Preserve the three supplied BEZZ WebP originals; use the logo in README and the converted ICO in newly created Windows shortcuts.
+- Move Python implementation into responsibility-based subpackages, tests into `tests/`, and the benchmark into `benchmarks/`.
+- Preserve launcher commands, runtime data paths, and compatibility entry points.
+- CI runs on branch pushes, pull requests and manual dispatch, not tag pushes.
+- Document brand terms and the project layout.
+
 ## v0.16.1 — Open Source & Cross-Platform Setup
 
 MIT license, public-repository documentation, contributor/security guidance, generalized personal project references in the current tree, POSIX setup and launcher, native Windows/macOS/Linux OpenCode discovery, cross-platform CI, LF shell attributes and local OS ignore rules. Existing core and data unchanged. 160 Linux tests passed (153 passed and seven optional skips without site packages); macOS and updated Windows acceptance pending. Git history and remote visibility are not changed by the patch. See `docs/releases/v0.16.1.md`.

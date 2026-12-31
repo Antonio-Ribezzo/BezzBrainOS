@@ -4,7 +4,7 @@ The goal is quality per unit of subscription usage across everyday tasks, univer
 
 ## Model catalog
 
-`model_registry.py` is the version-controlled catalog. Standard purchased-credit input/output rates published in OpenAI's pricing page, checked 2026-12-30, give these relative weights (Luna=1). These are not measurements of Plus allowance or actual purchases. Update the catalog through a reviewed code change when pricing or model availability changes. Models need to exist in the user's OpenCode catalog; the listing does not prove access or billing.
+`bezzbrainos/runtime/model_registry.py` is the version-controlled catalog. Standard purchased-credit input/output rates published in OpenAI's pricing page, checked 2026-12-30, give these relative weights (Luna=1). These are not measurements of Plus allowance or actual purchases. Update the catalog through a reviewed code change when pricing or model availability changes. Models need to exist in the user's OpenCode catalog; the listing does not prove access or billing.
 
 | Tier | Model | Weight | Intent |
 |---|---|---:|---|

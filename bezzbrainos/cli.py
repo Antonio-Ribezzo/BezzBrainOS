@@ -1,0 +1,257 @@
+"""BezzBrainOS terminal; optional presentation, unchanged shared core."""
+import argparse, json, os, sys, time, sqlite3
+import threading
+import shutil, tempfile
+from pathlib import Path
+from bezzbrainos.runtime.core import Core, Blocked, PYTHON
+from bezzbrainos.storage.migration import copy_legacy, exclusive_runtime
+from bezzbrainos.providers.model_adapter import OpenCodeAdapter, MODELS, ModelFailure
+from bezzbrainos.runtime.model_registry import REGISTRY
+from bezzbrainos.ui.terminal_ui import clean, make_rich, TerminalInput, RichPreview
+
+ROOT=Path(__file__).resolve().parents[1]
+LEGACY=ROOT.parent/'PersonalAIOS'/'router-v02'/'data'
+
+def prepare_cloud_workspace(template, destination):
+    # Keep OpenCode away from the newly initialized Git repository. Copy only
+    # the two pinned configuration files, never data, repo instructions or logs.
+    destination=destination.resolve()
+    if any((p/'.git').exists() for p in (destination,*destination.parents)):
+        raise ValueError('Cloud runtime must be outside any Git working tree.')
+    for name in ('opencode.json','.opencode/agents/direct-answer.md'):
+        target=destination/name;target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(template/name,target)
+    return destination
+
+def out(text=''):
+    print(clean(text),flush=True)
+
+def heading(text):
+    out('\n'+'─'*50+'\n'+text+'\n'+'─'*50)
+
+def confirm(message):
+    out(message)
+    return input('Type YES to authorize: ').strip()=='YES'
+
+HELP='''Commands (local unless explicitly noted):
+ /new [title]              New conversation
+ /sessions                 List saved sessions
+ /resume ID                Resume session and show recent turns
+ /history                  Show the last eight saved turns
+ /cloud [luna|terra|sol|astra]  Authorize cloud + automatic max tier (default sol)
+ /local                    Revoke cloud authorization for this session
+ /global-local /global-cloud  Disable/enable global cloud availability
+ /private                  Permanently lock this session to local operations
+ /public                   Start a new public context window in THIS session; previous turns remain on disk
+ /share TEXT               Review and authorize this text only (Luna; not reused automatically)
+ /memory                   List local saved memories (not sent to models)
+ /remember CATEGORY TEXT   Save a restricted local memory; categories: identity, goals, projects, preferences, ideas
+ /documents                List local indexed documents
+ /search QUERY             Search local indexed excerpts
+ /usage                    Local execution ledger and estimated daily budget
+ /budget CALLS TOKENS      Set daily limits (not official Plus quota)
+ /models                   Show model registry and relative weights (no cloud)
+ /weighted-budget UNITS    Set optional weighted daily threshold (0 disables)
+ /help                     Show commands
+ /exit                     Exit; session and policy persist
+Normal prompts: Python fast path, otherwise Luna with automatic escalation within the authorized tier.
+'''
+
+def status(core, adapter, key, presentation=None):
+    s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
+    title='BezzBrainOS v0.16.2 | Terminal Edition'
+    if presentation: presentation.banner(title)
+    else: heading(title)
+    out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
+    out(f'Max model tier: {p["tier"]} | Daily budget: {b["calls_started"]}/{b["daily_calls"]} attempts, {b["budget_tokens"]}/{b["daily_tokens"]} estimated tokens')
+    out('Python ready | SQLite ready | Local LLM not required | No HTTP server')
+    out(f'Weighted proxy: {b["weighted_units"]}/{b["weighted_limit"] or "off"} units | Reasoning variants: '+('experimental' if getattr(adapter,'adaptive_effort',False) else 'provider default'))
+    try:
+        exe=adapter.check();out('OpenCode configuration: OK (no inference or authentication/billing verification)')
+    except (OSError,ValueError,RuntimeError):out('OpenCode unavailable or configuration invalid. Local operations remain available.')
+
+def history(core,key):
+    rows=core.memory.history(key)
+    if not rows:out('No completed turns.');return
+    for t in rows[-8:]:
+        out(f'\nYou > {t["question"]}\n[{t["model"]} | {t["seconds"]:.2f}s]\n{t["answer"]}')
+
+class TerminalPreview:
+    """Append-only provisional output; replace with a verified answer on mismatch."""
+    def __init__(self):
+        self.lock=threading.Lock()
+        self.reset()
+    def reset(self):
+        with self.lock:
+            self.model=None;self.text='';self.invalid=False
+    def update(self,model,text):
+        with self.lock:
+            if self.invalid:return
+            if self.model is not None and (model!=self.model or not text.startswith(self.text)):
+                self.invalid=True;return
+            if self.model is None:
+                self.model=model
+                out('\n'+model+' | live preview (unverified)')
+            delta=text[len(self.text):]
+            print(clean(delta),end='',flush=True)
+            self.text=text
+    def finish(self,result):
+        with self.lock:
+            shown=bool(self.text)
+            if shown:
+                if not self.invalid and self.model==result.model and result.text.startswith(self.text):
+                    print(clean(result.text[len(self.text):]),end='',flush=True)
+                else:
+                    out('\n[Verified answer follows; preview was incomplete or changed.]')
+                    out(result.text)
+                out()
+            self.model=None;self.text='';self.invalid=False
+            return shown
+    def abort(self):
+        with self.lock:
+            if self.model is not None:
+                out('\n[Preview not verified or saved as a completed turn.]')
+            self.model=None;self.text='';self.invalid=False
+
+
+def render(result,preview=None):
+    shown=preview.finish(result) if preview is not None else False
+    label=result.model + f' | {result.seconds:.2f}s | {len(result.calls)} cloud call(s)'
+    lines=[label]
+    if len(result.calls)>1:lines.append('Route: '+' -> '.join(result.calls))
+    if result.calls:lines.append('Decision: '+result.route_reason+' | requested variant(s): '+', '.join(result.efforts))
+    if result.calls:lines.append(f'Context: {result.context_mode} | {result.included_turns} included | {result.omitted_turns} omitted | {result.clipped_turns} excerpted | prompt chars: '+', '.join(map(str,result.prompt_chars)))
+    if result.clipped_turns:lines.append('Context warning: newest answer excerpted; full transcript remains local.')
+    if isinstance(preview,RichPreview):preview.metadata(lines)
+    else:
+        heading(label)
+        for line in lines[1:]:out(line)
+    if not shown:out(result.text)
+
+
+def ask_and_render(core,key,question,preview=None,**kwargs):
+    if isinstance(preview,RichPreview):preview.begin()
+    render(core.ask(key,question,**kwargs),preview)
+
+
+def command(core,key,line,preview=None):
+    cmd,_,arg=line.partition(' ');arg=arg.strip();cmd=cmd.lower()
+    if cmd=='/exit':return key,False
+    if cmd=='/help':out(HELP)
+    elif cmd=='/new':key=core.new(arg or 'New conversation');out(f'New session: {key}. Cloud off; use /cloud once to authorize.')
+    elif cmd=='/sessions':
+        for s in core.memory.list():out(f'{s["id"]} | {s["title"]} | '+('private' if s['private'] else 'normal'))
+    elif cmd=='/resume':key=core.resume(arg);history(core,key)
+    elif cmd=='/history':history(core,key)
+    elif cmd=='/cloud':
+        tier=arg or 'sol'
+        if tier not in MODELS:raise ValueError('Choose luna, terra, sol or astra.')
+        if confirm(f'Authorize non-confidential current requests and eligible public history to OpenAI through OpenCode. Max tier: {tier}; up to two model calls per prompt. Verify ChatGPT subscription sign-in, not API billing. This is not a quota exemption.'):
+            core.consent(key,True,tier,confirmed=True);out('Cloud authorized for this session. Model is selected anew on each prompt.')
+            if core.policy.get()['mode']=='local_only':out('Global legacy Local Only is still active; cloud remains blocked. /global-cloud enables it after confirmation.')
+    elif cmd=='/global-cloud':
+        if confirm('Enable global cloud availability. Each session still requires its own consent.'):
+            p=core.policy.get();p['mode']='quota_saver';core.policy.save(p,confirmed=True)
+    elif cmd=='/global-local':
+        p=core.policy.get();p['mode']='local_only';core.policy.save(p);out('Global cloud disabled.')
+    elif cmd=='/local':core.consent(key,False);out('Session cloud revoked.')
+    elif cmd=='/private':
+        if confirm('Permanently lock this session to local operations. Earlier transfers cannot be undone.'):
+            core.memory.lock_private(key);core.personal.reconcile();core.consent(key,False);out('Private session locked.')
+    elif cmd=='/public':
+        if confirm('Start a new public context window in this session. Older turns remain on disk but will not be sent to a model.'):
+            core.public_boundary(key,confirmed=True);out('Public context window reset; previous history preserved.')
+    elif cmd=='/share':
+        if not arg:raise ValueError('Provide only the text you want to send.')
+        out('Text selected for one-time cloud sharing (no previous transcript or retrieved data):\n'+arg)
+        if confirm('Send this exact user-supplied text to Luna? Do not include secrets or employer/client data. No automatic reuse in subsequent calls.'):
+            ask_and_render(core,key,arg,preview,share_current=True,confirmed=True)
+    elif cmd=='/memory':
+        for f in core.personal.list():out(f'{f["id"]} | {f["category"]} | {f["content"]}')
+    elif cmd=='/remember':
+        cat,_,text=arg.partition(' ');f=core.personal.add(cat,text,'restricted');out('Saved locally: '+f['id'])
+    elif cmd=='/documents':
+        for d in core.knowledge.list():out(f'{d["id"]} | {d["category"]} | {d["title"]}')
+    elif cmd=='/search':
+        for hit in core.knowledge.search(arg):out(f'\n{hit["title"]} — {hit["location"]}\n{hit["content"]}')
+    elif cmd=='/usage':out(core.ledger.answer());out(json.dumps(core.budget(),indent=2,ensure_ascii=False))
+    elif cmd=='/models':
+        for tier,m in REGISTRY.items():out(f'{tier} | {m.id} | weight {m.weight} | {m.purpose}')
+        out('Weights are local Standard credit-rate proxies, not actual Plus usage.')
+    elif cmd=='/weighted-budget':
+        core.set_weighted_budget(int(arg));out('Weighted local threshold updated (0 disables).')
+    elif cmd=='/budget':
+        calls,tokens=map(int,arg.split());core.set_budget(calls,tokens);out('Local daily budget updated.')
+    else:out('Unknown command. /help')
+    return key,True
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='BezzBrainOS terminal runtime')
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument('--migrate',action='store_true',help='Copy legacy SQLite databases, no overwrite')
+    modes.add_argument('--init',action='store_true',help='Explicitly create a new empty data store')
+    modes.add_argument('--status',action='store_true',help='Local checks, no model invocation')
+    parser.add_argument('--legacy-data',type=Path,default=LEGACY)
+    parser.add_argument('--data',type=Path,default=ROOT/'data')
+    parser.add_argument('--stream-debug',action='store_true',help='Show content-free live event counters')
+    parser.add_argument('--adaptive-effort',action='store_true',help='Experimental per-call reasoning variants; requires catalog support, no retry')
+    parser.add_argument('--plain',action='store_true',help='Use the original plain terminal without optional UI libraries')
+    parser.add_argument('--no-stream',action='store_true',help='Disable optional live preview')
+    parser.add_argument('--opencode-exe',help='Full path to native OpenCode binary (or auto-discovery)')
+    args=parser.parse_args(argv);data=args.data.resolve()
+    if data==args.legacy_data.resolve() or data==LEGACY.resolve():
+        out('Refusing to use legacy data in place. Import into a separate directory.');return 2
+    if not sys.stdin.isatty() and not (args.status or args.migrate or args.init):
+        out('Interactive terminal required. No cloud requests from redirected input.');return 2
+    try:
+        with exclusive_runtime(data.parent), tempfile.TemporaryDirectory(prefix="bezz-cloud-") as runtime:
+            if args.migrate:
+                copied=copy_legacy(args.legacy_data,data);out('Imported: '+', '.join(copied));out('Legacy database files unchanged.');
+                if 'knowledge.sqlite3' not in copied:out('Warning: no legacy knowledge.sqlite3 was found; the new library will start empty.')
+                return 0
+            if args.init:
+                if data.exists():raise ValueError('Data directory already exists; initialization refused.')
+                data.mkdir();out('New empty store created.')
+            elif not (data/'conversations.sqlite3').is_file():
+                out('No data store. Run --migrate to import existing PersonalAIOS databases, or --init for a new empty store.');return 2
+            enhanced=make_rich(args.plain) if not (args.status or args.init) else None
+            preview=enhanced or (TerminalPreview() if not args.no_stream and not (args.status or args.init) else None)
+            editor=TerminalInput(args.plain)
+            debug=(enhanced.diagnostic if enhanced else lambda d: out("\n[Streaming] "+json.dumps(d,sort_keys=True))) if args.stream_debug else None
+            workspace=prepare_cloud_workspace(ROOT/'cloud-workspace',Path(runtime))
+            adapter=OpenCodeAdapter(workspace,args.opencode_exe or os.environ.get('BEZZ_OPENCODE_EXE'),preview.update if preview and not args.no_stream else None, debug, adaptive_effort=args.adaptive_effort)
+            core=Core(data,adapter);key=core.active();status(core,adapter,key,enhanced)
+            if args.status or args.init:return 0
+            out('Terminal: '+('Rich' if enhanced else 'plain output')+' | '+('interactive editor' if editor.enabled else 'standard input'))
+            out('Type /help for commands. Type /cloud once per session to enable GPT.')
+            while True:
+                reading=True
+                try:
+                    if preview:preview.reset()
+                    line=editor.read(key).strip()
+                    reading=False
+                    if not line:continue
+                    if line.startswith('/'):
+                        key,keep=command(core,key,line,preview)
+                        if not keep:return 0
+                        if line.split(' ',1)[0].lower() in {'/public','/private','/resume','/new'}:editor.clear()
+                    else:ask_and_render(core,key,line,preview)
+                except EOFError:
+                    if preview:preview.abort()
+                    return 0
+                except KeyboardInterrupt:
+                    if preview:preview.abort()
+                    out('\nInput cancelled; no request submitted.' if reading else '\nInterrupted locally. Provider cancellation is not confirmed; no automatic retry.')
+                except (ValueError,RuntimeError,OSError,sqlite3.Error) as exc:
+                    if preview:preview.abort()
+                    out('Not completed: '+str(exc))
+    except (OSError,ValueError,RuntimeError,sqlite3.Error) as exc:out('Startup error: '+str(exc));return 1
+    except KeyboardInterrupt:return 130
+
+def entrypoint():
+    # Windows consoles can have a legacy code page; do not crash on Unicode replies.
+    if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(errors='replace')
+    raise SystemExit(main())
+
+if __name__ == "__main__":
+    entrypoint()

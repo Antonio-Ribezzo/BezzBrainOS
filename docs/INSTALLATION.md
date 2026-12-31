@@ -82,3 +82,7 @@ Back up local databases after exiting the application; update with `git pull --f
 ## Validation status
 
 The core/terminal have real Windows acceptance through v0.16.0 (reported by the maintainer). v0.16.1 adds POSIX launchers, native discovery and a GitHub Actions matrix for Python 3.12/3.13 on Windows, macOS and Linux. Linux local tests and launcher smoke tests were run for this patch. macOS, the new Windows patch, CI jobs, and actual provider streaming/export on macOS/Linux still require validation. Synthetic tests do not exercise GPT or prove provider access. On an incompatible terminal, `./bezz --plain` (or `bezz.cmd --plain`) remains available.
+
+## v0.16.2 repository layout and Windows icon
+
+See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md). Existing launchers and data paths are unchanged. For a new desktop shortcut, `Install-Launcher.ps1` uses the supplied BEZZ icon. To refresh an existing shortcut, remove only the existing `BezzBrainOS.lnk` on the Desktop yourself and rerun the installer. No shortcut is replaced automatically. Terminal rendering remains text-based.

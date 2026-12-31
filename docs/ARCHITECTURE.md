@@ -6,13 +6,13 @@ General-purpose personal assistant. Coding is a specialized skill, not the ident
 
 ## Current execution flow
 
-1. `bezz.py` owns CLI rendering and commands; `core.py` owns sessions and dispatch.
-2. `execution_engine.py` and `semantic_tools.py` implement deterministic and validated read-only operations.
-3. `cloud_policy.py` and session-specific consent block unauthorized calls; `usage_ledger.py` records attempts and observed counters.
-4. `core.py` first checks the entire eligible history for cloud authorization, then `context_optimizer.py` selects a bounded subset: the newest turn, plus relevant older turns or a bounded recent window for broad requests. Up to eight turns selected, 64 recent eligible turns searched lexically, and 12,000 serialized prompt characters per call. The same context selection is reused for escalation. Model choice is evaluated on each prompt, never pinned to a chat.
-5. `model_adapter.py` invokes the native OpenCode executable with a dedicated deny-all agent. `cloud-workspace` is a tracked template; the CLI copies exactly two configuration files into a temporary workspace outside Git working trees. Runtime checks compare pinned hashes. The user must verify supported authentication separately. Global OpenCode configuration is not controlled by this application.
+1. `bezzbrainos/cli.py` owns CLI rendering and commands (`bezz.py` is a compatibility entry point); `bezzbrainos/runtime/core.py` owns sessions and dispatch.
+2. `bezzbrainos/tools/execution_engine.py` and `bezzbrainos/tools/semantic_tools.py` implement deterministic and validated read-only operations.
+3. `bezzbrainos/runtime/cloud_policy.py` and session-specific consent block unauthorized calls; `bezzbrainos/storage/usage_ledger.py` records attempts and observed counters.
+4. `bezzbrainos/runtime/core.py` first checks the entire eligible history for cloud authorization, then `bezzbrainos/runtime/context_optimizer.py` selects a bounded subset: the newest turn, plus relevant older turns or a bounded recent window for broad requests. Up to eight turns selected, 64 recent eligible turns searched lexically, and 12,000 serialized prompt characters per call. The same context selection is reused for escalation. Model choice is evaluated on each prompt, never pinned to a chat.
+5. `bezzbrainos/providers/model_adapter.py` invokes the native OpenCode executable with a dedicated deny-all agent. `cloud-workspace` is a tracked template; the CLI copies exactly two configuration files into a temporary workspace outside Git working trees. Runtime checks compare pinned hashes. The user must verify supported authentication separately. Global OpenCode configuration is not controlled by this application.
 6. Luna answers directly, requests a numeric tool, or emits a single allowed escalation to Terra, Sol or Astra. Worker receives the original request and the same selected eligible context; no third inference. Final export validates the session, exact prompt, agent, model and response.
-7. `streaming.py` and `live_events.py` observe only text events matched to the active CLI session/message, and never issue model prompts. An ordinary-answer marker gates display. Terminal output is provisional; the verified final answer is the sole source of truth. If the event stream is unavailable or partial, final output remains available without retry. A failure/cancelled request does not save a completed turn.
+7. `bezzbrainos/providers/streaming.py` and `bezzbrainos/providers/live_events.py` observe only text events matched to the active CLI session/message, and never issue model prompts. An ordinary-answer marker gates display. Terminal output is provisional; the verified final answer is the sole source of truth. If the event stream is unavailable or partial, final output remains available without retry. A failure/cancelled request does not save a completed turn.
 8. SQLite owns sessions, memory, knowledge and usage. Imported data is an independent snapshot of PersonalAIOS, not a synchronization mechanism.
 
 ## Future boundaries
@@ -34,8 +34,12 @@ See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md). The latest exchange is l
 
 ## v0.16 terminal presentation
 
-`terminal_ui.py` is an optional presentation/input adapter. Rich displays a transient bounded text preview and a final Markdown document only after `Core.ask` returns; prompt-toolkit uses an in-memory editor history scoped to the currently opened conversation. Neither presentation library participates in provider selection, prompts, token estimation, permissions, SQLite or transport. `--plain` retains the v0.15 append-only display. Optional packages are installed explicitly in `.venv`; startup does not fetch packages. See [Terminal Edition](TERMINAL-EDITION.md).
+`bezzbrainos/ui/terminal_ui.py` is an optional presentation/input adapter. Rich displays a transient bounded text preview and a final Markdown document only after `Core.ask` returns; prompt-toolkit uses an in-memory editor history scoped to the currently opened conversation. Neither presentation library participates in provider selection, prompts, token estimation, permissions, SQLite or transport. `--plain` retains the v0.15 append-only display. Optional packages are installed explicitly in `.venv`; startup does not fetch packages. See [Terminal Edition](TERMINAL-EDITION.md).
 
 ## v0.16.1 platform adapter
 
-`executor.py` discovers native PE/Mach-O/ELF OpenCode executables on Windows/macOS/Linux, with explicit path override. Binary format checks are not signature or provenance checks. Shell wrappers are not used; model arguments, deny-all config and export verification are unchanged. `bezz` and `setup.sh` are POSIX launch/setup helpers. No provider requests occur in CI, which runs synthetic tests on three OS families. The default local storage layout and consent policy are unchanged. See [Installation](INSTALLATION.md).
+`bezzbrainos/providers/executor.py` discovers native PE/Mach-O/ELF OpenCode executables on Windows/macOS/Linux, with explicit path override. Binary format checks are not signature or provenance checks. Shell wrappers are not used; model arguments, deny-all config and export verification are unchanged. `bezz` and `setup.sh` are POSIX launch/setup helpers. No provider requests occur in CI, which runs synthetic tests on three OS families. The default local storage layout and consent policy are unchanged. See [Installation](INSTALLATION.md).
+
+## v0.16.2 package layout
+
+See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md). The runtime, provider adapter, storage, tools and terminal UI are grouped by responsibility. Imports use explicit package paths. No public runtime behavior or storage schema changes; the root `bezz.py` and `benchmark_context.py` are compatibility wrappers. The CLI resolves the same repository root as before.

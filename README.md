@@ -1,14 +1,21 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/sfondo.webp">
+    <img alt="BEZZ logo" src="assets/brand/BEZZ-favicon.webp" width="180">
+  </picture>
+</p>
+
 # BezzBrainOS
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.16.1 — Open Source & Cross-Platform Setup.
+**Current release:** v0.16.2 — Brand Integration & Repository Structure.
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
 ## Quick start
 
-BezzBrainOS is an early-stage open-source project, licensed under [MIT](LICENSE). The core requires Python 3.12+; cloud inference requires a compatible native OpenCode CLI and your own supported provider authentication. No local model or HTTP server is required. See the [complete installation guide](docs/INSTALLATION.md) for all platforms, provider setup, local data and migration.
+BezzBrainOS is an early-stage open-source project, with software licensed under [MIT](LICENSE). The supplied BEZZ brand artwork has [separate terms](assets/brand/LICENSE). The core requires Python 3.12+; cloud inference requires a compatible native OpenCode CLI and your own supported provider authentication. No local model or HTTP server is required. See the [complete installation guide](docs/INSTALLATION.md) for all platforms, provider setup, local data and migration.
 
 ```sh
 git clone https://github.com/Antonio-Ribezzo/BezzBrainOS.git
@@ -35,17 +42,19 @@ sh setup.sh
 
 On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `--init` is for new installations only; existing users must preserve `data/` and skip initialization and migration. `--migrate` is an optional one-time legacy PersonalAIOS import. Run `--status` for local checks. `/cloud luna` (followed by `YES`) authorizes eligible cloud prompts; `/cloud sol` permits automatic escalation up to Sol, not a fixed Sol session. `/local` revokes consent. `/help` lists commands. Launchers support `--plain`, `--no-stream` and `--stream-debug`.
 
-**Platform validation:** Windows real-provider/terminal acceptance through v0.16.0; Linux v0.16.1 local tests; macOS and POSIX real-provider acceptance pending. CI is configured for Windows, macOS and Linux with Python 3.12 and 3.13; jobs must still run on GitHub.
+**Platform validation:** Windows real-provider/terminal acceptance through v0.16.0; Linux v0.16.2 local tests; macOS and POSIX real-provider acceptance pending. CI is configured for Windows, macOS and Linux with Python 3.12 and 3.13; CI and live provider acceptance remain to be confirmed on each target platform.
 
 ## Documentation
 
 - [Installation on Windows, macOS and Linux](docs/INSTALLATION.md)
+- [Repository layout](docs/PROJECT-STRUCTURE.md)
+- [Brand assets](assets/brand/README.md)
 - [Architecture and design boundaries](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.16.1.md)
+- [Current release notes](docs/releases/v0.16.2.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)
