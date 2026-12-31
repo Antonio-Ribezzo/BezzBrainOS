@@ -36,11 +36,13 @@ def final_answer(raw):
     return raw
 
 
-def run_live(args, workspace, on_text, timeout=120):
+def run_live(args, workspace, on_text, timeout=120, cancel_event=None):
     """Observe the existing local OpenCode event service; run exactly one model command.
     CLI events are read in parallel with SSE, with a bounded total and deadline.
     On observer failure, continue to the verified final answer without a retry.
     """
+    if cancel_event is not None and cancel_event.is_set():
+        raise KeyboardInterrupt
     start = time.monotonic()
     delivered = 0
     def notify(raw):
@@ -78,12 +80,16 @@ def run_live(args, workspace, on_text, timeout=120):
             enqueue(None)
 
     try:
+        if cancel_event is not None and cancel_event.is_set():
+            raise KeyboardInterrupt
         proc = subprocess.Popen(args, cwd=workspace, shell=False, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 encoding='utf-8-sig', errors='strict', bufsize=1)
         reader = threading.Thread(target=read, daemon=True)
         reader.start()
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise KeyboardInterrupt
             remaining = timeout-(time.monotonic()-start)
             if remaining <= 0:
                 raise subprocess.TimeoutExpired(args[:2], timeout)

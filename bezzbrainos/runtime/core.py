@@ -219,6 +219,7 @@ class Core:
     def _call(self,model,prompt,effort="default"):
         if not self.budget()['allowed']:
             raise Blocked('Cloud budget reached or global Local Only enabled. No further cloud call.')
+        getattr(self.adapter,"check_cancelled",lambda:None)()
         # A local executable/configuration failure before reservation is not a provider attempt.
         check=getattr(self.adapter,'check',None)
         if check:check()
@@ -234,6 +235,8 @@ class Core:
         self.ledger.finish(run,'completed',time.monotonic()-start,reply.usage)
         return reply.text
     def ask(self,key,question,*,share_current=False,confirmed=False):
+        check_cancelled=getattr(self.adapter,"check_cancelled",lambda:None)
+        check_cancelled()
         start=time.monotonic();question=question.strip()
         if share_current and not confirmed:raise Blocked('One-time cloud sharing requires explicit confirmation.')
         if not question or len(question)>12000:raise ValueError('Empty or oversized request.')
@@ -278,6 +281,7 @@ class Core:
             answer=final_answer(raw)
             if not answer or len(answer)>32000:raise ValueError('Invalid response length.')
         seconds=time.monotonic()-start
+        check_cancelled()
         self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud')
         return TurnResult(answer,model,seconds,tuple(calls),plan.omitted,route_reason=reason,efforts=tuple(efforts),
                           context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars))

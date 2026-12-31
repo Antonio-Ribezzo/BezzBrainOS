@@ -58,3 +58,10 @@ models/
 ._*
 Thumbs.db
 *.swp
+# Local IDE extension builds
+node_modules/
+*.vsix
+# The shared development-host configuration is intentional, unlike local settings.
+!/integrations/vscode/.vscode/
+/integrations/vscode/.vscode/*
+!/integrations/vscode/.vscode/launch.json

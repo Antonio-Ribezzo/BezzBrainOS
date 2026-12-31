@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.17.0 — VS Code Integration (desktop preview)
+
+- Add a local JSONL stdio bridge using the shared core, runtime lock, policies and SQLite store.
+- Add a native VS Code sidebar, session selection, cloud consent, budget, streaming and cooperative cancellation.
+- Add explicit one-time sharing of selected code and read-only native replacement diffs. No file edits or shell tools.
+- Add Node tests to the existing cross-platform CI matrix.
+
 ## v0.16.2 — Application Artwork & Repository Structure
 
 - Preserve the three supplied BEZZ WebP originals; use the logo in README and the converted ICO in newly created Windows shortcuts.

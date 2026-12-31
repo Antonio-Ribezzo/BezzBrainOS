@@ -20,12 +20,17 @@ class ModelFailure(RuntimeError):
         self.usage = usage
 
 class OpenCodeAdapter:
-    def __init__(self, workspace: Path, executable=None, on_preview=None, on_stream_debug=None, adaptive_effort=False):
+    def __init__(self, workspace: Path, executable=None, on_preview=None, on_stream_debug=None, adaptive_effort=False, cancel_event=None):
         self.workspace = workspace
         self.executable = executable
         self.on_preview = on_preview
         self.on_stream_debug = on_stream_debug
         self.adaptive_effort = adaptive_effort
+        self.cancel_event = cancel_event
+
+    def check_cancelled(self):
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            raise KeyboardInterrupt
 
     def choose_effort(self, model, effort):
         allowed=next((m.efforts for m in REGISTRY.values() if m.id==model),())
@@ -46,6 +51,7 @@ class OpenCodeAdapter:
             raise ValueError('Invalid provider request.')
         if effort != 'default' and self.choose_effort(model,effort)!=effort:
             raise ValueError('Unapproved reasoning variant.')
+        self.check_cancelled()
         exe = self.check()
         selector=model if effort=='default' else model+'#'+effort
         args=[str(exe),'run','--model',selector,'--agent','direct-answer','--format','json',prompt]
@@ -60,7 +66,8 @@ class OpenCodeAdapter:
                     body=preview_answer(raw)
                     if body is not None:
                         self.on_preview(model, body)
-                result=run_live(args,self.workspace,notify)
+                result=run_live(args,self.workspace,notify,**({"cancel_event":self.cancel_event} if self.cancel_event is not None else {}))
+            self.check_cancelled()
             usage=observe_usage(result.stdout)
             if result.returncode or len(result.stdout)>2_000_000:
                 raise ModelFailure(usage)
@@ -74,6 +81,7 @@ class OpenCodeAdapter:
             if len(result.stdout)>2_000_000:
                 raise ModelFailure(usage)
             verify_export(result.stdout,prompt,metrics['session_id'],raw,expected_model=model,expected_variant=effort if effort!='default' else None)
+            self.check_cancelled()
             return Response(raw,usage)
         except KeyboardInterrupt:
             raise

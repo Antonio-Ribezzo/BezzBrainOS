@@ -43,3 +43,7 @@ See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md). The latest exchange is l
 ## v0.16.2 package layout
 
 See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md). The runtime, provider adapter, storage, tools and terminal UI are grouped by responsibility. Imports use explicit package paths. No public runtime behavior or storage schema changes; the root `bezz.py` and `benchmark_context.py` are compatibility wrappers. The CLI resolves the same repository root as before.
+
+## Desktop IDE bridge (v0.17.0)
+
+The optional VS Code extension launches a short-lived Python process per request using a bounded JSONL stdio protocol. The shared core remains the only execution and authorization authority. The advisory runtime lock prevents concurrent access with the CLI. The extension does not launch a server, scan the workspace, or execute model-selected commands. Explicitly selected excerpts can use the existing one-time sharing path; the final response is saved locally, ineligible for automatic cloud reuse. Preview diffs use read-only virtual documents. See [VS Code integration](VSCODE-INTEGRATION.md).

@@ -30,3 +30,7 @@ See [MODEL-ROUTING.md](MODEL-ROUTING.md). `/models` lists the versioned model ca
 ## Context diagnostics (v0.15)
 
 Every completed cloud turn shows `Context: MODE | N included | M omitted | K excerpted | prompt chars: ...`. Counts refer to completed exchanges inside the eligible public context window, not all conversations or turns before a public boundary. A generic follow-up uses the most recent exchange by default; explicit topic words can retrieve older matching exchanges. An older topic might not be retrieved on paraphrase, or beyond the 64-turn search window. If important details are missing, specify the subject or restate the necessary detail; do not assume the model has the full transcript. Use `/history` to view the recent stored exchanges. An excerpt warning indicates that the most recent answer was not sent in full. Full stored history is not changed. The `prompt chars` figures describe the serialized local prompts (one value per actual model call), not tokens or subscription usage. See [CONTEXT-OPTIMIZATION.md](CONTEXT-OPTIMIZATION.md).
+
+## Optional VS Code interface
+
+See [VS Code integration](VSCODE-INTEGRATION.md) for the local development host, explicit cloud consent, shared data and selected-code previews. Close the CLI before using the IDE against the same checkout.

@@ -12,7 +12,8 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.16 | Terminal Edition: richer formatting and interaction | 147 Linux tests; Windows tests/acceptance and commit/push reported by maintainer |
 | v0.16.1 | Open-source publication preparation and cross-platform setup, native CLI discovery, multi-OS CI | Implemented; 160 Linux tests; macOS, updated Windows and CI acceptance pending; public repository and tag confirmed by maintainer; CI pending |
 | v0.16.2 | Application artwork and modular package layout | Implemented; Windows and CI acceptance pending |
-| v0.17 | VS Code extension and authorized coding integration | Planned |
+| v0.17.0 | VS Code desktop preview: shared core, chat, explicit selected-code sharing, read-only diff | Implemented; desktop/provider acceptance pending |
+| v0.17.x | Controlled edit application, diagnostics, Git and authorized workspace retrieval | Planned |
 | v0.18 | Adaptive Quota Manager | Planned |
 | v0.19 | Personal Memory & Knowledge Evolution | Planned |
 | v0.20 | University & Learning Skills | Planned |

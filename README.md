@@ -9,7 +9,7 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.16.2 — Application Artwork & Repository Structure.
+**Current release:** v0.17.0 — VS Code Integration (desktop preview).
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
@@ -44,6 +44,10 @@ On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `-
 
 **Platform validation:** Windows real-provider/terminal acceptance through v0.16.0; Linux v0.16.2 local tests; macOS and POSIX real-provider acceptance pending. CI is configured for Windows, macOS and Linux with Python 3.12 and 3.13; CI and live provider acceptance remain to be confirmed on each target platform.
 
+## VS Code desktop preview
+
+The optional local extension connects to the same core using stdio, with shared conversations, streaming, explicit selected-code sharing and read-only native diff previews. See [VS Code integration](docs/VSCODE-INTEGRATION.md).
+
 ## Documentation
 
 - [Installation on Windows, macOS and Linux](docs/INSTALLATION.md)
@@ -54,7 +58,7 @@ On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `-
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.16.2.md)
+- [Current release notes](docs/releases/v0.17.0.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)
@@ -64,7 +68,7 @@ On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `-
 
 ## Safety and limitations
 
-Cloud consent and budget are enforced in the host. Privacy heuristics are not a guarantee of detecting all confidential data; do not enter employer/client secrets or credentials. Local data is not automatically transferred. The local ledger measures observed counters, not official Plus quota or billing. OpenCode invokes GPT via the existing authentication: subscription limits still apply. The model cannot execute arbitrary tools. Streaming is best-effort, provisional and requires the provider event stream to be compatible. Only the verified completed response is saved. No automatic retries. Provider interruption is not guaranteed by stopping a local process. IDE, editing, document generation, research connectors and broader agentic operations remain future work; legacy webapp features are not all available in the new core.
+Cloud consent and budget are enforced in the host. Privacy heuristics are not a guarantee of detecting all confidential data; do not enter employer/client secrets or credentials. Local data is not automatically transferred. The local ledger measures observed counters, not official Plus quota or billing. OpenCode invokes GPT via the existing authentication: subscription limits still apply. The model cannot execute arbitrary tools. Streaming is best-effort, provisional and requires the provider event stream to be compatible. Only the verified completed response is saved. No automatic retries. Provider interruption is not guaranteed by stopping a local process. IDE integration is a desktop preview; automatic editing, workspace retrieval, document generation, research connectors and broader agentic operations remain future work; legacy webapp features are not all available in the new core.
 
 ## Development
 

@@ -1,0 +1,30 @@
+{
+  "name": "bezzbrainos",
+  "displayName": "BezzBrainOS",
+  "description": "Connect the BezzBrainOS local core to VS Code.",
+  "version": "0.17.0",
+  "publisher": "bezzbrainos-local",
+  "license": "MIT",
+  "repository": {"type": "git", "url": "https://github.com/Antonio-Ribezzo/BezzBrainOS.git"},
+  "engines": {"vscode": "^1.90.0"},
+  "categories": ["Other"],
+  "icon": "media/icon.png",
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onView:bezzbrainos.chat"],
+  "capabilities": {"untrustedWorkspaces": {"supported": false}, "virtualWorkspaces": {"supported": false}},
+  "scripts": {"test": "node --test test/*.test.js"},
+  "contributes": {
+    "viewsContainers": {"activitybar": [{"id": "bezzbrainos", "title": "BezzBrainOS", "icon": "media/activity-brain.svg"}]},
+    "views": {"bezzbrainos": [{"type": "webview", "id": "bezzbrainos.chat", "name": "Assistant", "icon": "media/activity-brain.svg"}]},
+    "commands": [
+      {"command": "bezzbrainos.configure", "title": "BezzBrainOS: Select trusted core installation"},
+      {"command": "bezzbrainos.askSelection", "title": "BezzBrainOS: Ask about selected code"},
+      {"command": "bezzbrainos.proposeSelection", "title": "BezzBrainOS: Preview replacement for selected code"}
+    ],
+    "menus": {"editor/context": [
+      {"command": "bezzbrainos.askSelection", "when": "editorHasSelection && isWorkspaceTrusted", "group": "navigation@90"},
+      {"command": "bezzbrainos.proposeSelection", "when": "editorHasSelection && isWorkspaceTrusted", "group": "navigation@91"}
+    ]}
+  }
+}
