@@ -60,6 +60,7 @@ The optional local extension connects to the same core using stdio, with shared 
 - [Architecture and design boundaries](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Setup and operator reference](docs/USER-GUIDE.md)
+- [Complete command reference (CLI and VS Code)](docs/COMMAND-REFERENCE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
 - [Current release notes](docs/releases/v0.19.0.md)

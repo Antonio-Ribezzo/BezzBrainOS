@@ -1,5 +1,7 @@
 # User guide
 
+For the current command syntax, startup options and VS Code controls, see the [complete command reference](COMMAND-REFERENCE.md).
+
 The [v0.13.0 guide](releases/v0.13.0.md) describes initial installation, migration, the launcher, all commands, session and privacy behavior, and original acceptance tests. It is an historical reference. Current startup instructions are in the [README](../README.md).
 
 ## Install or update
