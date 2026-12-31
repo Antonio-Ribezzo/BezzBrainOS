@@ -9,7 +9,7 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.17.0 — VS Code Integration (desktop preview).
+**Current release:** v0.17.2 — Sidebar Approval Panel (desktop preview).
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
@@ -46,7 +46,7 @@ On macOS, if necessary, use `PYTHON=python3.12 sh setup.sh`. On all platforms `-
 
 ## VS Code desktop preview
 
-The optional local extension connects to the same core using stdio, with shared conversations, streaming, explicit selected-code sharing and read-only native diff previews. See [VS Code integration](docs/VSCODE-INTEGRATION.md).
+The optional local extension connects to the same core using stdio, with shared conversations, streaming, explicit selected-code sharing and read-only native diff previews with explicit, version-checked application in the editor. See [VS Code integration](docs/VSCODE-INTEGRATION.md).
 
 ## Documentation
 
@@ -58,7 +58,7 @@ The optional local extension connects to the same core using stdio, with shared 
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.17.0.md)
+- [Current release notes](docs/releases/v0.17.2.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)

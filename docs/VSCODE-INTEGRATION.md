@@ -9,7 +9,7 @@ First update an existing checkout, run the Python tests, and close the CLI to re
 Windows (PowerShell, from the checkout):
 
 ```powershell
-node --test integrations/vscode/test/bridge.test.js
+node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js
 $extension = (Resolve-Path integrations/vscode).Path
 code --new-window --extensionDevelopmentPath="$extension"
 ```
@@ -17,7 +17,7 @@ code --new-window --extensionDevelopmentPath="$extension"
 macOS / Linux (from the checkout):
 
 ```sh
-node --test integrations/vscode/test/bridge.test.js
+node --test integrations/vscode/test/bridge.test.js integrations/vscode/test/edit_review.test.js integrations/vscode/test/sidebar_approval.test.js
 code --new-window --extensionDevelopmentPath="$(pwd)/integrations/vscode"
 ```
 
@@ -51,7 +51,9 @@ Select one contiguous region (maximum 6,000 characters) in a local file in a tru
 
 Both actions display the exact outbound text for explicit one-time consent. They require a cloud-authorized non-private conversation and use Luna only, through the existing one-shot sharing path. The current question and selected text are sent; no previous history, other files, paths, workspace inventory, diagnostics, Git diff or memory is added automatically. Do not share secrets or restricted source. The existing heuristic screens some credential markers but is not a DLP guarantee. The selected text and response are saved in the local conversation, marked ineligible for automatic cloud reuse. For subsequent ordinary cloud questions use a new conversation or explicitly reset the public context window. Each additional code question requires a new selection and consent.
 
-The diff compares excerpts, not entire files. No generated patch is applied, no file is saved or overwritten, no command or test is run, and there is no automatic access to other files. The user can manually review or copy code. Applying edits with stale-version checks, authorized project retrieval, diagnostics and Git integration are later coding increments. Close diff editors when finished; virtual documents are kept in memory and the most recent pair is retained until another proposal or extension unload. The local conversation itself persists.
+The diff compares excerpts, not entire files. In v0.17.2 the **Pending change** panel shows the file basename, selected line range and added/removed excerpt lines (or line totals for large excerpts). Click **Review diff** to reopen the proposal, inspect the entire diff, then click **Apply** while the diff tab is active. Click **Discard** to invalidate it without editing. The Command Palette commands remain available. The chat transcript scrolls independently; in short windows the entire view can scroll. Confirm the original file and line range in the modal. The extension requires the same open document and version captured before inference, plus exact selected text, and checks again after approval and before editing. A stale, closed, expired or already used proposal is rejected. Only one proposal is retained, in memory, for ten minutes. Document changes/closure, expiry, new proposals, session changes, cloud revocation or trusted-installation changes clear the panel; **BezzBrainOS: Discard pending replacement** invalidates it. The original document is not edited when a preview is generated or when approval is declined.
+
+Application replaces only the selected range through the native editor with an undo boundary. Review the result, save if needed, or use Undo. BezzBrainOS does not invoke Save; VS Code Auto Save and other installed extensions may act on the changed document. No model output is executed, no project tests are run, no extra inference is made, and no other files are read or modified by this feature. This checks staleness, not syntax, semantics or hostile external filesystem races. Use disposable non-confidential code. Close diff editors when finished; virtual documents remain in memory until a subsequent proposal or unload. The local conversation persists. Diagnostics, Git and authorized workspace retrieval remain future work.
 
 ## Acceptance checks
 
@@ -60,6 +62,7 @@ The diff compares excerpts, not entire files. No generated patch is applied, no 
 3. Enable cloud with the chosen tier and submit an ordinary public explanation; confirm live text when supported and a final verified answer. Try Stop on a long request only if desired; inspect the saved history before retrying.
 4. Open a disposable Python file with a tiny pure function. Select a few lines, ask about them and review the exact consent. Declining must make no provider call.
 5. Request a docstring or simple replacement for the same selected excerpt. Review the native diff and verify the source file has not changed. The model may return an invalid format; in that case no diff is opened and there is no retry.
-6. Reset public context or select a fresh conversation, then verify ordinary chat still works. Confirm the global budget includes both CLI and IDE requests.
+6. Verify the Pending change panel appears and remains accessible with a long transcript. Switch to another editor, use Review diff, click Apply and decline confirmation; verify no edit and that the proposal remains. Click Apply again, confirm and inspect the original editor. Verify the panel clears and Undo restores the original. Generate a second proposal and Discard; no change should occur. Generate another, change the original document, and verify the panel clears and Apply is unavailable.
+7. Reset public context or select a fresh conversation, then verify ordinary chat still works. Confirm the global budget includes both CLI and IDE requests.
 
 Automated tests use temporary SQLite databases, synthetic subprocesses and fake provider responses. The extension UI, actual OpenCode streaming through VS Code and the native diff command require real desktop acceptance. The project is early-stage software, not a security sandbox.

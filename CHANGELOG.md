@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.17.2 — Sidebar Approval Panel
+
+- Add Review diff, Apply and Discard controls with selected-region line counts and feedback directly in the IDE sidebar.
+- Keep approval and input outside the scrollable transcript; compact views can scroll.
+- Reuse native confirmation and version checks; invalidate proposals on document change, closure or expiry, and reject stale proposal identifiers.
+- Add offline sidebar and controller lifecycle tests to CI. No new provider calls or dependencies.
+
+## v0.17.1 — Controlled Selection Editing
+
+- Add explicit review/apply and discard commands for the current selected-code diff.
+- Require the same open local document, version and selected text, current diff, Workspace Trust, and confirmation. Single-use proposals expire after ten minutes.
+- Use native editor replacement and undo; no explicit save, shell execution, extra inference or workspace scan. VS Code Auto Save settings still apply.
+- Add offline review lifecycle tests to CI.
+
 ## v0.17.0 — VS Code Integration (desktop preview)
 
 - Add a local JSONL stdio bridge using the shared core, runtime lock, policies and SQLite store.

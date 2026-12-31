@@ -62,7 +62,7 @@ function runBridge(root, request, onPreview=()=>{}, spawnFn=spawn) {
 }
 
 function replacement(text){
-  // Exact single fenced block only, no prose; never execute or apply it.
+  // Exact single fenced block only, no prose; parsing alone never applies it.
   const m=/^```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```\s*$/.exec(text.trim());
   if(!m || !m[1].trim() || m[1].length>12000 || /(^|\n)```/.test(m[1]))throw Error('No single replacement block was returned. No diff created.');
   return m[1];

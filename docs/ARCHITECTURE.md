@@ -47,3 +47,11 @@ See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md). The runtime, provider adapter,
 ## Desktop IDE bridge (v0.17.0)
 
 The optional VS Code extension launches a short-lived Python process per request using a bounded JSONL stdio protocol. The shared core remains the only execution and authorization authority. The advisory runtime lock prevents concurrent access with the CLI. The extension does not launch a server, scan the workspace, or execute model-selected commands. Explicitly selected excerpts can use the existing one-time sharing path; the final response is saved locally, ineligible for automatic cloud reuse. Preview diffs use read-only virtual documents. See [VS Code integration](VSCODE-INTEGRATION.md).
+
+### Controlled selected-region editing (v0.17.1)
+
+The extension retains one in-memory proposal for ten minutes. The original open document, URI, version, range and text must match before approval and immediately before native editor editing. Only the matching diff can initiate the separate apply command. Approval consumes the proposal for one attempt; the native editor provides undo. No explicit save is requested (Auto Save may still write), no additional provider call, command execution or workspace scan occurs. This is not a filesystem sandbox or a semantic validation of generated code.
+
+### Sidebar approval panel (v0.17.2)
+
+The webview receives only proposal metadata for the approval panel (opaque ID, basename, selected line range, expiry and bounded line-count summary). The extension host remains the sole owner of the proposal and validates the ID for each sidebar action. Review reopens the existing virtual diff; Apply requires that diff to be active and explicit native confirmation. Document changes/closure, expiry and session or trusted-core changes invalidate the proposal. The existing editor version, trust and one-use checks remain in force. No new inference or disk persistence is introduced.
