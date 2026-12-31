@@ -22,8 +22,13 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.17.7 | Workspace Context UX | Implemented; desktop acceptance pending |
 | v0.17.8 | Git and controlled validation integration | Implemented; desktop acceptance pending |
 | v0.17.9 | Authorized automatic context retrieval | Implemented; desktop acceptance pending |
-| v0.18 | Adaptive Quota Manager | Implemented; live and cross-platform acceptance pending |
-| v0.19 | Personal Memory & Knowledge Evolution | Planned |
+| v0.18 | Adaptive Quota Manager | CLI live acceptance and commit/push reported; live escalation and cross-platform acceptance pending |
+| v0.19.0 | Structured Personal Memory | Implemented; desktop acceptance pending |
+| v0.19.1 | Intelligent Memory Retrieval | Planned |
+| v0.19.2 | Automatic Memory Discovery | Planned |
+| v0.19.3 | Knowledge Library Evolution | Planned |
+| v0.19.4 | Memory Management UI | Planned |
+| v0.19.5 | Long-Term Memory Optimization | Planned |
 | v0.20 | University & Learning Skills | Planned |
 | v0.21 | Entrepreneurship & Research Skills | Planned |
 | v0.22 | Personal Planning & Goal Management | Planned |

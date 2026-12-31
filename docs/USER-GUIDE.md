@@ -42,3 +42,7 @@ After a one-time share or local restricted turn, ask a clearly standalone public
 ## Adaptive quota (v0.18)
 
 Use `/quota`, `/quota balanced`, `/quota saver`, `/quota off` and `/quota-windows 5H 7D`. See [Adaptive quota](ADAPTIVE-QUOTA.md) for units, defaults and limitations. The VS Code Budget button also changes the shared profile after confirmation.
+
+## Structured personal memory (v0.19.0)
+
+Use `/memory`, `/remember study/goals TEXT`, `/memory study`, `/memory-search TEXT`, `/memory-show ID`, `/memory-edit ID study/goals TEXT` and `/forget ID`. All operations are local. See [Personal memory](PERSONAL-MEMORY.md) for confirmation and deletion semantics.

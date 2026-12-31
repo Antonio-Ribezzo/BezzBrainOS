@@ -2,7 +2,7 @@
   "name": "bezzbrainos",
   "displayName": "BezzBrainOS",
   "description": "Connect the BezzBrainOS local core to VS Code.",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "publisher": "bezzbrainos-local",
   "license": "MIT",
   "repository": {"type": "git", "url": "https://github.com/Antonio-Ribezzo/BezzBrainOS.git"},

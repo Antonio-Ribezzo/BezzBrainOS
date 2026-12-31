@@ -44,8 +44,14 @@ HELP='''Commands (local unless explicitly noted):
  /private                  Permanently lock this session to local operations
  /public                   Start a new public context window in THIS session; previous turns remain on disk
  /share TEXT               Review and authorize this text only (Luna; not reused automatically)
- /memory                   List local saved memories (not sent to models)
- /remember CATEGORY TEXT   Save a restricted local memory; categories: identity, goals, projects, preferences, ideas
+ /memory [DOMAIN[/CATEGORY]]   List saved local memories; use all/CATEGORY across domains
+ /memory-search TEXT       Search saved local memories
+ /memory-show ID           Inspect metadata and provenance
+ /remember [DOMAIN/]CATEGORY TEXT   Save a restricted local memory
+ /memory-edit ID [DOMAIN/]CATEGORY TEXT   Review and edit a memory locally
+ /forget ID                Confirm removal from active memory (not chat history)
+ Domains: general, life, study, work, business
+ Categories: identity, goals, projects, preferences, ideas
  /documents                List local indexed documents
  /search QUERY             Search local indexed excerpts
  /usage                    Local execution ledger and estimated daily budget
@@ -61,7 +67,7 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.18.0 | Terminal & IDE'
+    title='BezzBrainOS v0.19.0 | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -139,6 +145,17 @@ def ask_and_render(core,key,question,preview=None,**kwargs):
     render(core.ask(key,question,**kwargs),preview)
 
 
+def memory_scope(value):
+    domain, sep, category = value.partition('/')
+    return (domain, category) if sep else (None, domain)
+
+
+def show_memories(items):
+    out(f'Local memories: {len(items)}')
+    for f in items:
+        out(f'{f["id"]} | {f["domain"]}/{f["category"]} | {f["visibility"]} | {f["content"]}')
+
+
 def command(core,key,line,preview=None):
     cmd,_,arg=line.partition(' ');arg=arg.strip();cmd=cmd.lower()
     if cmd=='/exit':return key,False
@@ -172,9 +189,31 @@ def command(core,key,line,preview=None):
         if confirm('Send this exact user-supplied text to Luna? Do not include secrets or employer/client data. No automatic reuse in subsequent calls.'):
             ask_and_render(core,key,arg,preview,share_current=True,confirmed=True)
     elif cmd=='/memory':
-        for f in core.personal.list():out(f'{f["id"]} | {f["category"]} | {f["content"]}')
+        if '/' in arg:
+            domain,category=memory_scope(arg)
+            show_memories(core.personal.catalog(domain=None if domain=='all' else domain,category=category))
+        else:
+            show_memories(core.personal.catalog(domain=None if arg in ('','all') else arg))
+    elif cmd=='/memory-search':
+        if not arg:raise ValueError('Provide a memory search term.')
+        show_memories(core.personal.catalog(query=arg))
+    elif cmd=='/memory-show':
+        out(json.dumps(core.personal.describe(arg),indent=2,ensure_ascii=False))
     elif cmd=='/remember':
-        cat,_,text=arg.partition(' ');f=core.personal.add(cat,text,'restricted');out('Saved locally: '+f['id'])
+        scope,_,text=arg.partition(' ');domain,cat=memory_scope(scope)
+        f=core.personal.add(cat,text,'restricted',domain=domain);out('Saved locally: '+f['id'])
+    elif cmd=='/memory-edit':
+        fact_id,_,rest=arg.partition(' ');scope,_,text=rest.partition(' ')
+        domain,cat=memory_scope(scope)
+        old=core.personal.describe(fact_id)
+        out('Current: '+old['content']);out('Replacement: '+text)
+        if confirm('Update this memory locally? The revised entry is restricted; linked conversations may become local-only. Previous chat text is not rewritten.'):
+            core.personal.edit(fact_id,cat,text,'restricted',domain=domain)
+            core.personal.reconcile();out('Memory updated: '+fact_id)
+    elif cmd=='/forget':
+        old=core.personal.describe(arg);out('Remove: '+old['content'])
+        if confirm('Remove this active memory? Linked conversations will be locked locally; their text, backups and provider records are not erased.'):
+            core.personal.delete(arg);core.personal.reconcile();out('Removed from active memory: '+arg)
     elif cmd=='/documents':
         for d in core.knowledge.list():out(f'{d["id"]} | {d["category"]} | {d["title"]}')
     elif cmd=='/search':

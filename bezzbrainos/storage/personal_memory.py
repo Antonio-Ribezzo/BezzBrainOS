@@ -9,6 +9,7 @@ from bezzbrainos.runtime.classifier import PRIVATE
 
 CATEGORIES = {'identity', 'goals', 'projects', 'preferences', 'ideas'}
 VISIBILITIES = {'personal', 'restricted'}
+DOMAINS = frozenset({'general', 'life', 'study', 'work', 'business'})
 MAX_FACT = 400
 MAX_FACTS = 1000
 MAX_CONTEXT = 1800
@@ -41,6 +42,10 @@ def init_tables(db):
               (source_type='manual' AND turn_id IS NULL))
     );
     CREATE INDEX IF NOT EXISTS fact_source_turn ON personal_fact_sources(turn_id);
+    CREATE TABLE IF NOT EXISTS personal_fact_details (
+        fact_id TEXT PRIMARY KEY REFERENCES personal_facts(id) ON DELETE CASCADE,
+        domain TEXT NOT NULL CHECK(domain IN ('general','life','study','work','business'))
+    );
     INSERT OR IGNORE INTO personal_fact_sources(fact_id,source_type,source_key,turn_id)
         SELECT id,'turn','turn:' || origin_turn,origin_turn
         FROM personal_facts WHERE origin_turn IS NOT NULL;
@@ -166,6 +171,18 @@ CATEGORY_HINTS = {
 PERSONAL = re.compile(r'\b(?:my|me|i|mine|personal|our)\b', re.I)
 
 
+def check_domain(domain):
+    if not isinstance(domain, str) or domain not in DOMAINS:
+        raise ValueError('Unknown memory domain. Choose general, life, study, work or business.')
+    return domain
+
+
+def set_domain_row(db, key, domain):
+    db.execute('''INSERT INTO personal_fact_details(fact_id,domain) VALUES (?,?)
+        ON CONFLICT(fact_id) DO UPDATE SET domain=excluded.domain''',
+        (key, check_domain(domain)))
+
+
 class PersonalMemory:
     def __init__(self, memory):
         self.memory = memory
@@ -208,17 +225,55 @@ class PersonalMemory:
             raise ValueError('Unknown personal memory.')
         return dict(row)
 
-    def add(self, category, content, visibility='restricted'):
+    def catalog(self, *, domain=None, category=None, query=None):
+        """Local management view only; do not pass these rows to prompt construction."""
+        if domain is not None:
+            check_domain(domain)
+        if category is not None and category not in CATEGORIES:
+            raise ValueError('Unknown memory category.')
+        if query is not None and (not isinstance(query, str) or len(query) > MAX_FACT):
+            raise ValueError('Invalid memory search.')
         with self.memory.connect() as db:
+            rows = db.execute("""SELECT f.id,f.category,f.content,f.visibility,f.created,f.updated,
+                COALESCE(d.domain,'general') AS domain,
+                (SELECT COUNT(*) FROM personal_fact_sources s WHERE s.fact_id=f.id AND s.source_type='turn') AS turn_sources,
+                EXISTS(SELECT 1 FROM personal_fact_sources s WHERE s.fact_id=f.id AND s.source_type='manual') AS manual_source
+                FROM personal_facts f LEFT JOIN personal_fact_details d ON d.fact_id=f.id
+                ORDER BY f.updated DESC,f.id""")
+            return [dict(r) for r in rows if (domain is None or r['domain']==domain)
+                    and (category is None or r['category']==category)
+                    and (not query or query.casefold() in r['content'].casefold())]
+
+    def describe(self, key):
+        for item in self.catalog():
+            if item['id']==key:
+                return item
+        raise ValueError('Unknown personal memory.')
+
+    def add(self, category, content, visibility='restricted', *, domain=None):
+        if domain is not None:
+            check_domain(domain)
+        with self.memory.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            prior = db.execute("""SELECT f.id,COALESCE(d.domain,'general') AS domain
+                FROM personal_facts f LEFT JOIN personal_fact_details d ON d.fact_id=f.id
+                WHERE f.normalized=?""", (normalized(content),)).fetchone()
+            if prior is not None and domain is not None and prior['domain'] != domain:
+                raise ValueError('Equivalent memory exists in another domain. Edit it explicitly.')
             key = insert(db, category, content, visibility)
+            if domain is not None:
+                set_domain_row(db,key,domain)
         return self.get(key)
 
-    def edit(self, key, category, content, visibility):
+    def edit(self, key, category, content, visibility, *, domain=None):
+        if domain is not None:
+            check_domain(domain)
         category, content, visibility = validate(category,content,visibility)
         norm = normalized(content)
         if not norm:
             raise ValueError('Memory content is empty.')
         with self.memory.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT id FROM personal_facts WHERE id=?',(key,)).fetchone() is None:
                 raise ValueError('Unknown personal memory.')
             if db.execute('SELECT id FROM personal_facts WHERE normalized=? AND id<>?',(norm,key)).fetchone():
@@ -233,10 +288,13 @@ class PersonalMemory:
             # provenance so a local-only origin can never be forgotten by editing.
             record_source(db, key, None)
             db.execute('UPDATE personal_facts SET category=?,content=?,normalized=?,visibility=?,updated=? WHERE id=?',(category,content,norm,visibility,timestamp(),key))
+            if domain is not None:
+                set_domain_row(db,key,domain)
         return self.get(key)
 
     def delete(self,key):
         with self.memory.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
             # Old conversation answers may contain this fact. Deletion does not
             # erase them; keep related conversations local to avoid resending it.
             if not db.execute('SELECT id FROM personal_facts WHERE id=?',(key,)).fetchone():

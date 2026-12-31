@@ -67,3 +67,7 @@ A restricted or untagged turn is a hard context gap. No turn at or before that g
 ## Adaptive escalation gate
 
 The runtime reads local ledger metadata before Luna and re-evaluates an escalation after its actual recorded counters. `runtime/adaptive_quota.py` narrows the session tier list, never expands it. Hard local limits and privacy apply independently. See [Adaptive quota](ADAPTIVE-QUOTA.md).
+
+## Structured personal memory (v0.19.0)
+
+`personal_fact_details` is an additive SQLite table keyed by `personal_facts.id`, with cascading deletion and a constrained domain. Missing metadata is interpreted as `general`; existing facts and source links are not rewritten. The catalog is a management projection only; core retrieval uses original fact rows. CLI CRUD uses existing provenance checks, restricted edits, explicit confirmation and linked-conversation privacy locking. No model or IDE bridge operation is introduced. See [Personal memory](PERSONAL-MEMORY.md).

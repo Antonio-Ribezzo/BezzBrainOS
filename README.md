@@ -9,11 +9,13 @@
 
 Personal Intelligence Operating System — one assistant, one memory, multiple models, every aspect of life.
 
-**Current release:** v0.18.0 — Adaptive Quota Manager (desktop preview).
+**Current release:** v0.19.0 — Structured Personal Memory (desktop preview).
 
 BezzBrainOS is a general-purpose assistant for everyday life, university studies, entrepreneurship and software development. Its goal is to maximize usefulness per unit of ChatGPT subscription usage, not to maximize cloud or local model calls. One conversation belongs to the application, not to a particular model. The routing decision is renewed for every prompt. Local deterministic tools are preferred when sufficient; GPT-6 Luna answers or selects one authorized higher tier. Local LLMs are optional, not a startup requirement.
 
 Adaptive quota management uses local usage counters, optional rolling weighted limits and a configurable escalation profile. It is not a meter of provider subscription allowance. See [Adaptive quota](docs/ADAPTIVE-QUOTA.md).
+
+Structured personal memory supports local domain/category organization, search, inspection, correction and removal. See [Personal memory](docs/PERSONAL-MEMORY.md). No automatic cloud sharing of stored memories is introduced.
 
 ## Quick start
 
@@ -60,7 +62,7 @@ The optional local extension connects to the same core using stdio, with shared 
 - [Setup and operator reference](docs/USER-GUIDE.md)
 - [Git repository workflow and privacy](docs/REPOSITORY.md)
 - [Benchmark evidence](docs/benchmarks/RESULTS.md)
-- [Current release notes](docs/releases/v0.18.0.md)
+- [Current release notes](docs/releases/v0.19.0.md)
 - [Terminal Edition](docs/TERMINAL-EDITION.md)
 - [Routing and quota proxy](docs/MODEL-ROUTING.md)
 - [Context selection and limitations](docs/CONTEXT-OPTIMIZATION.md)

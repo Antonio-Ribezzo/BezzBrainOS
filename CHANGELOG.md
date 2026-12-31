@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.0 — Structured Personal Memory
+
+- Add local domain metadata with backward-compatible default `general`; preserve existing fact IDs and provenance.
+- Add CLI catalog filtering, text search, details, confirmed edit and removal. Manual CLI entries remain restricted.
+- No automatic memory extraction or cloud retrieval changes; no new dependencies.
+
 ## v0.18.0 — Adaptive Quota Manager
 
 - Persistent balanced, saver and off profiles; rolling 5h/7d weighted local thresholds (disabled by default).
