@@ -72,3 +72,22 @@ test('ordinary ask publishes isolated-turn metadata after refreshing history',as
   const f=fixture(t);f.host.call=async()=>({text:'Answer',model:'luna',seconds:1,calls:['luna'],isolated_turns:2});f.host.history=async()=>{f.messages.push({type:'history'});};
   await f.host.handle({op:'ask',question:'What is ACID?'});assert.equal(f.messages.find(m=>m.type==='pending').restoreDraft,true);assert.match(f.messages.find(m=>m.type==='context_notice').text,/2 earlier turn/);assert.ok(f.messages.findIndex(m=>m.type==='history')<f.messages.findIndex(m=>m.type==='context_notice'));
 });
+
+test('Budget reports local rolling units and changes profile only with explicit confirmation',async t=>{
+  const f=fixture(t),calls=[];
+  const report={calls_started:4,daily_calls:50,budget_tokens:3000,daily_tokens:50000,adaptive:{profile:'balanced',pressure_basis_points:800,windows:{'5h':{units:3000,limit:0},'7d':{units:9000,limit:50000}}}};
+  f.host.call=async req=>{calls.push(req);return req.op==='quota_profile'?{...report,adaptive:{...report.adaptive,profile:req.profile}}:report;};
+  f.vscode.window.showQuickPick=async choices=>{assert.equal(choices.length,3);return choices.find(c=>c.label==='saver');};
+  f.vscode.window.showInformationMessage=async()=>undefined;
+  await f.host.handle({op:'usage'});assert.equal(calls.length,1);assert.equal(calls[0].op,'budget');assert.ok(f.messages.some(m=>m.type==='status'&&m.text.includes('Not official Plus quota.')));
+  f.vscode.window.showInformationMessage=async()=> 'Change profile';
+  await f.host.handle({op:'usage'});assert.equal(calls.length,3);assert.equal(calls[2].op,'quota_profile');assert.equal(calls[2].profile,'saver');assert.equal(calls[2].confirmed,true);
+  assert.ok(calls.every(r=>['budget','quota_profile'].includes(r.op)));
+});
+test('Budget picker cancellation keeps the current profile',async t=>{
+  const f=fixture(t),calls=[];
+  f.host.call=async req=>{calls.push(req);return {calls_started:0,daily_calls:50,budget_tokens:0,daily_tokens:50000,adaptive:{profile:'balanced',pressure_basis_points:0,windows:{'5h':{units:0,limit:0},'7d':{units:0,limit:0}}}};};
+  f.vscode.window.showQuickPick=async()=>undefined;
+  f.vscode.window.showInformationMessage=async()=>{throw Error('Unexpected confirmation');};
+  await f.host.handle({op:'usage'});assert.equal(calls.length,1);assert.equal(calls[0].op,'budget');
+});

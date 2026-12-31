@@ -22,7 +22,7 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.17.7 | Workspace Context UX | Implemented; desktop acceptance pending |
 | v0.17.8 | Git and controlled validation integration | Implemented; desktop acceptance pending |
 | v0.17.9 | Authorized automatic context retrieval | Implemented; desktop acceptance pending |
-| v0.18 | Adaptive Quota Manager | Planned |
+| v0.18 | Adaptive Quota Manager | Implemented; live and cross-platform acceptance pending |
 | v0.19 | Personal Memory & Knowledge Evolution | Planned |
 | v0.20 | University & Learning Skills | Planned |
 | v0.21 | Entrepreneurship & Research Skills | Planned |

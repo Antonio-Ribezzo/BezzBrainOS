@@ -14,6 +14,7 @@ from bezzbrainos.runtime.cloud_policy import CloudPolicy, public_calculation, qu
 from bezzbrainos.storage.usage_ledger import UsageLedger
 from bezzbrainos.providers.model_adapter import MODELS, ModelFailure
 from bezzbrainos.runtime.model_registry import REGISTRY, REASONS, DEFAULT_EFFORT, weighted_today
+from bezzbrainos.runtime.adaptive_quota import AdaptiveQuota, eligible_tiers
 from bezzbrainos.providers.streaming import final_answer
 from bezzbrainos.runtime.context_optimizer import select_context, MAX_HISTORY, BROAD, FOLLOW, terms
 from bezzbrainos.runtime.orchestrator import PRIVATE, FOLLOWUP
@@ -38,6 +39,9 @@ class TurnResult:
     clipped_turns: int=0
     prompt_chars: tuple=()
     isolated_turns: int=0
+    quota_profile: str=""
+    quota_tiers: tuple=()
+    quota_limited: bool=False
 
 class Blocked(ValueError):
     pass
@@ -120,9 +124,12 @@ def prompt_prefix(tiers, *, worker=False):
     return base+' Context and current request (JSON): '
 
 
-def prepare_prompts(question,history,tiers,*,isolated=False):
+def prepare_prompts(question,history,tiers,*,isolated=False,quota_limited=False):
     router=prompt_prefix(tiers)
     worker=prompt_prefix([],worker=True)
+    if quota_limited:
+        notice="The local quota policy has restricted escalation. Answer directly if sufficient; explain uncertainty or limitations rather than claiming unsupported confidence. Never request an unavailable tier. "
+        router=router.replace("BezzBrainOS current request contract. ","BezzBrainOS current request contract. "+notice,1)
     if isolated:
         notice='Some earlier exchanges are unavailable and must not be reconstructed or assumed. Answer using only the supplied public context and current request. If these are insufficient, ask for a non-sensitive clarification. '
         router=router.replace('BezzBrainOS current request contract. ', 'BezzBrainOS current request contract. '+notice,1)
@@ -155,6 +162,7 @@ class Core:
         self.personal.reconcile()
         self.ledger=UsageLedger(self.memory)
         self.policy=CloudPolicy(self.memory)
+        self.adaptive_quota=AdaptiveQuota(self.memory)
         self.adapter=adapter
         with self.memory.connect() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS bezz_session_policy(session_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE, cloud INTEGER NOT NULL CHECK(cloud IN (0,1)), tier TEXT NOT NULL CHECK(tier IN ('luna','terra','sol','astra')), public_after INTEGER NOT NULL DEFAULT 0)''')
@@ -203,7 +211,9 @@ class Core:
         w=weighted_today(self.memory)
         result.update(weighted_units=w['units'],weighted_limit=limit,weighted_unknown_runs=w['unknown_runs'],weighted_unmapped_runs=w['unmapped_runs'])
         result['allowed']=result['allowed'] and (not limit or w['units']<limit)
-        result['scope']='BezzBrainOS and imported PersonalAIOS web attempts, local calendar day; raw and weighted proxy, not official Plus quota. Thresholds checked before each call and may be exceeded by the final call.'
+        result['adaptive']=self.adaptive_quota.snapshot(result)
+        result['allowed']=result['allowed'] and result['adaptive']['rolling_allowed']
+        result['scope']='BezzBrainOS and imported PersonalAIOS web attempts; local day and rolling 5h/7d; raw and weighted proxies, not official Plus quota. Thresholds checked before each call and may be exceeded by the final call.'
         return result
     def set_weighted_budget(self,limit):
         if type(limit) is not int or not 0<=limit<=1_000_000_000:raise ValueError("Weighted threshold must be 0..1000000000 (0 disables).")
@@ -287,8 +297,13 @@ class Core:
         # A reviewed one-shot share sends only the supplied text and uses Luna; it is not permission to reuse private data.
         if share_current and (PRIVATE.search(question) or re.search(r'\b(?:sk|ghp|gho|xoxb)[-_][A-Za-z0-9_-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----',question,re.I)):
             raise Blocked('Explicitly confidential content or credential markers are not accepted by this release.')
-        max_tier=list(MODELS).index(policy['tier']);tiers=[] if share_current else list(MODELS)[1:max_tier+1]
-        prompt,worker_prompt,plan=prepare_prompts(question,history,tiers,isolated=bool(isolated))
+        max_tier=list(MODELS).index(policy['tier']);authorized=[] if share_current else list(MODELS)[1:max_tier+1]
+        budget=self.budget()
+        if not budget['allowed']:
+            raise Blocked('Cloud budget reached or global Local Only enabled. No further cloud call.')
+        tiers=eligible_tiers(budget,authorized,before_luna=True)
+        limited=tiers!=authorized
+        prompt,worker_prompt,plan=prepare_prompts(question,history,tiers,isolated=bool(isolated),quota_limited=limited)
         prompt_chars=[len(prompt)]
         model=MODELS['luna'];calls=[model]
         choose=getattr(self.adapter,'choose_effort',lambda m,e:'default')
@@ -297,7 +312,9 @@ class Core:
         reason='direct_answer'
         if decision:
             tier,reason,requested_effort=decision
-            if tier not in tiers:raise Blocked('Model escalation outside authorized tier; no second call.')
+            if tier not in authorized:raise Blocked('Model escalation outside authorized tier; no second call.')
+            if tier not in tiers or tier not in eligible_tiers(self.budget(),tiers,before_luna=False):
+                raise Blocked('Escalation declined by local quota policy; no second call. Restate a smaller task or review the budget. No automatic retry.')
             # Escalation can reuse the same local transcript but never an invented task or model-selected context.
             prompt_chars.append(len(worker_prompt))
             model=MODELS[tier];efforts.append(choose(model,requested_effort));raw=self._call(model,worker_prompt,efforts[-1]);calls.append(model)
@@ -317,4 +334,5 @@ class Core:
         check_cancelled()
         self.memory.append(key,question,answer,'cloud',model,seconds,cloud_context='none' if share_current else 'bezz_public_cloud')
         return TurnResult(answer,model,seconds,tuple(calls),plan.omitted,route_reason=reason,efforts=tuple(efforts),
-                          context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars),isolated_turns=isolated)
+                          context_mode=plan.mode,included_turns=plan.included,clipped_turns=plan.clipped,prompt_chars=tuple(prompt_chars),isolated_turns=isolated,
+                          quota_profile=budget['adaptive']['profile'],quota_tiers=tuple(tiers),quota_limited=limited)

@@ -52,6 +52,8 @@ HELP='''Commands (local unless explicitly noted):
  /budget CALLS TOKENS      Set daily limits (not official Plus quota)
  /models                   Show model registry and relative weights (no cloud)
  /weighted-budget UNITS    Set optional weighted daily threshold (0 disables)
+ /quota [off|balanced|saver] Show or change local adaptive profile
+ /quota-windows 5H 7D      Set rolling weighted limits (0 disables each)
  /help                     Show commands
  /exit                     Exit; session and policy persist
 Normal prompts: Python fast path, otherwise Luna with automatic escalation within the authorized tier.
@@ -59,13 +61,14 @@ Normal prompts: Python fast path, otherwise Luna with automatic escalation withi
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.17.9 | Terminal & IDE'
+    title='BezzBrainOS v0.18.0 | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
     out(f'Max model tier: {p["tier"]} | Daily budget: {b["calls_started"]}/{b["daily_calls"]} attempts, {b["budget_tokens"]}/{b["daily_tokens"]} estimated tokens')
     out('Python ready | SQLite ready | Local LLM not required | No HTTP server')
     out(f'Weighted proxy: {b["weighted_units"]}/{b["weighted_limit"] or "off"} units | Reasoning variants: '+('experimental' if getattr(adapter,'adaptive_effort',False) else 'provider default'))
+    a=b['adaptive'];out(f'Adaptive quota: {a["profile"]} | local pressure: {a["pressure_basis_points"]/100:.1f}% | rolling 5h: {a["windows"]["5h"]["units"]}/{a["windows"]["5h"]["limit"] or "off"} | 7d: {a["windows"]["7d"]["units"]}/{a["windows"]["7d"]["limit"] or "off"} (not Plus quota)')
     try:
         exe=adapter.check();out('OpenCode configuration: OK (no inference or authentication/billing verification)')
     except (OSError,ValueError,RuntimeError):out('OpenCode unavailable or configuration invalid. Local operations remain available.')
@@ -120,6 +123,7 @@ def render(result,preview=None):
     lines=[label]
     if len(result.calls)>1:lines.append('Route: '+' -> '.join(result.calls))
     if result.calls:lines.append('Decision: '+result.route_reason+' | requested variant(s): '+', '.join(result.efforts))
+    if result.calls and result.quota_profile:lines.append('Quota profile: '+result.quota_profile+' | offered escalations: '+(', '.join(result.quota_tiers) or 'none')+(' | quota-limited' if result.quota_limited else ''))
     if result.isolated_turns:lines.append(f'Privacy: {result.isolated_turns} earlier turns excluded; only the current public segment is eligible.')
     if result.calls:lines.append(f'Context: {result.context_mode} | {result.included_turns} included | {result.omitted_turns} omitted | {result.clipped_turns} excerpted | prompt chars: '+', '.join(map(str,result.prompt_chars)))
     if result.clipped_turns:lines.append('Context warning: newest answer excerpted; full transcript remains local.')
@@ -179,6 +183,12 @@ def command(core,key,line,preview=None):
     elif cmd=='/models':
         for tier,m in REGISTRY.items():out(f'{tier} | {m.id} | weight {m.weight} | {m.purpose}')
         out('Weights are local Standard credit-rate proxies, not actual Plus usage.')
+    elif cmd=='/quota':
+        if arg:core.adaptive_quota.configure(profile=arg)
+        out(json.dumps(core.budget()['adaptive'],indent=2,ensure_ascii=False))
+    elif cmd=='/quota-windows':
+        five,week=map(int,arg.split());core.adaptive_quota.configure(limit_5h=five,limit_7d=week)
+        out(json.dumps(core.budget()['adaptive'],indent=2,ensure_ascii=False))
     elif cmd=='/weighted-budget':
         core.set_weighted_budget(int(arg));out('Weighted local threshold updated (0 disables).')
     elif cmd=='/budget':

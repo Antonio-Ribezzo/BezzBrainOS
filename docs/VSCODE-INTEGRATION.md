@@ -32,7 +32,7 @@ cd integrations/vscode
 npx --yes @vscode/vsce package --no-dependencies
 ```
 
-This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-0.17.9.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-0.17.9.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
+This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-0.18.0.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-0.18.0.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
 
 ## Chat and shared state
 

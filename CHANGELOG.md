@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.18.0 — Adaptive Quota Manager
+
+- Persistent balanced, saver and off profiles; rolling 5h/7d weighted local thresholds (disabled by default).
+- Forecast-assisted escalation gating with one estimated future Luna call reserved, and recheck after router usage.
+- Shared CLI and VS Code profile controls; no provider quota discovery, retry, billing or extra inference.
+
 ## v0.17.9 — Autonomous Context Retrieval
 
 - Add explicitly authorized, bounded local source discovery and lexical content ranking without manual file selection. Reuse one-shot reviewed cloud evidence; ordinary chat does not scan the workspace.

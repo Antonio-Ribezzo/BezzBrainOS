@@ -96,6 +96,6 @@ window.addEventListener('message',({data:m})=>{
     by('tier').value=m.session.tier;for(const t of m.turns){turn('You',t.question);turn('BezzBrainOS',t.answer,`${t.model} · ${t.seconds.toFixed(2)}s`);}scroll();
   }else if(m.type==='pending'){resetStream();clearPreview();clearPending();recovery(false);by('copy-feedback').textContent='';pending={node:turn('You (pending)',m.question),question:m.question,restoreDraft:m.restoreDraft===true};if(pending.restoreDraft)by('prompt').value='';scroll();}
   else if(m.type==='preview'){previewUpdates++;by('preview').hidden=false;by('preview').textContent=`${m.model} · provisional\n\n${m.text}`;scroll();}
-  else if(m.type==='answer'){reportStream(m.result);clearPreview();if(pending){const q=pending.question;clearPending();turn('You',q);}turn('BezzBrainOS',m.result.text,`${m.result.model} · ${m.result.seconds.toFixed(2)}s · ${m.result.calls.length} cloud call(s)`);scroll();}
+  else if(m.type==='answer'){reportStream(m.result);clearPreview();if(pending){const q=pending.question;clearPending();turn('You',q);}turn('BezzBrainOS',m.result.text,`${m.result.model} · ${m.result.seconds.toFixed(2)}s · ${m.result.calls.length} cloud call(s)${m.result.quota_limited?' · quota-limited':''}`);scroll();}
 });
 send('refresh');

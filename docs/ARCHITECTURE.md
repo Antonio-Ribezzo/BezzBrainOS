@@ -63,3 +63,7 @@ The isolated webview renders completed responses through a bounded local DOM-onl
 ### Mixed-consent context (v0.17.4)
 
 A restricted or untagged turn is a hard context gap. No turn at or before that gap enters an automatic prompt; both routing and worker prompts use the same suffix. If the suffix is empty, a conservative English/Italian standalone-topic grammar is required. Explicit older-context and selected-code references are rejected while a gap applies. The grammar is not semantic reference resolution; restate public details or explicitly reset the public context if blocked. Private locks, cloud consent, current-prompt screening and budgets are unchanged. The boundary is derived from existing provenance, not written to SQLite. See [release notes](releases/v0.17.4.md).
+
+## Adaptive escalation gate
+
+The runtime reads local ledger metadata before Luna and re-evaluates an escalation after its actual recorded counters. `runtime/adaptive_quota.py` narrows the session tier list, never expands it. Hard local limits and privacy apply independently. See [Adaptive quota](ADAPTIVE-QUOTA.md).

@@ -38,3 +38,7 @@ See [VS Code integration](VSCODE-INTEGRATION.md) for the local development host,
 ## Public context isolation (v0.17.4)
 
 After a one-time share or local restricted turn, ask a clearly standalone public question (for example `What is ACID?`) without resetting the conversation. The core excludes the prefix through the last non-reusable exchange and later public follow-ups use only the authorized suffix. A privacy diagnostic counts excluded turns. Ambiguous follow-ups without public context and explicit older-context requests remain blocked. Use `/public` or the IDE reset action with explicit confirmation, then restate non-sensitive details if needed; neither operation authorizes old material. No automatic reauthorization or retry. This is a conservative heuristic, not a DLP or reference-resolution guarantee.
+
+## Adaptive quota (v0.18)
+
+Use `/quota`, `/quota balanced`, `/quota saver`, `/quota off` and `/quota-windows 5H 7D`. See [Adaptive quota](ADAPTIVE-QUOTA.md) for units, defaults and limitations. The VS Code Budget button also changes the shared profile after confirmation.

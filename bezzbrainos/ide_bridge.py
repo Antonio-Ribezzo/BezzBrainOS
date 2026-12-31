@@ -51,6 +51,12 @@ def dispatch(core, req):
     if op == 'budget':
         require(req, ('op',))
         return core.budget()
+    if op == 'quota_profile':
+        require(req, ('op','profile','confirmed'))
+        if req['confirmed'] is not True or not isinstance(req['profile'],str):
+            raise ValueError('Explicit quota profile confirmation required.')
+        core.adaptive_quota.configure(profile=req['profile'])
+        return core.budget()
     key=text(req.get('session'), 64)
     core.memory.get(key)
     if op == 'resume':

@@ -171,7 +171,21 @@ class Assistant {
       }
       if(m.op==='select'&&typeof m.session==='string'){await this.call({op:'resume',session:m.session});if(this.key!==m.session){this.clearProposal();this.clearWorkspace();}this.key=m.session;await this.history();return;}
       if(!this.key)throw Error('Select a conversation first.');
-      if(m.op==='usage'){const b=await this.call({op:'budget'});this.send({type:'status',text:`Local budget: ${b.calls_started}/${b.daily_calls} attempts; ${b.budget_tokens}/${b.daily_tokens} estimated tokens. Not official Plus quota.`});return;}
+      if(m.op==='usage'){
+        let b=await this.call({op:'budget'});
+        if(b.adaptive){
+          const a=b.adaptive,w=a.windows;
+          const detail=`Daily: ${b.calls_started}/${b.daily_calls} attempts; ${b.budget_tokens}/${b.daily_tokens} raw units. Local pressure: ${(a.pressure_basis_points/100).toFixed(1)}%. Rolling weighted units: 5h ${w['5h'].units}/${w['5h'].limit||'off'}, 7d ${w['7d'].units}/${w['7d'].limit||'off'}. Not official Plus quota.`;
+          this.send({type:'status',text:detail+` Profile: ${a.profile}.`});
+          const choices=['balanced','saver','off'].map(label=>({label,description:label===a.profile?'Current profile':'',detail:label==='balanced'?'Reduce escalation under local budget pressure':label==='saver'?'More conservative; no Astra escalation':'Legacy routing; hard limits remain active'}));
+          const picked=await vscode.window.showQuickPick(choices,{title:'Local adaptive quota profile',placeHolder:'Select profile or Escape to keep current. Rolling limits: CLI /quota-windows.'});
+          if(picked&&picked.label!==a.profile&&await vscode.window.showInformationMessage(`Change shared local quota profile to ${picked.label}?`,{modal:true},'Change profile')==='Change profile'){
+            b=await this.call({op:'quota_profile',profile:picked.label,confirmed:true});
+            this.send({type:'status',text:`Local quota profile: ${b.adaptive.profile}. Existing limits and cloud authorization unchanged.`});
+          }
+        }else this.send({type:'status',text:`Local budget: ${b.calls_started}/${b.daily_calls} attempts; ${b.budget_tokens}/${b.daily_tokens} estimated tokens. Not official Plus quota.`});
+        return;
+      }
       if(m.op==='boundary'){
         if(await vscode.window.showWarningMessage('Reset the public context window?',{modal:true,detail:'Previous turns remain local and will not be sent to a model.'},'Reset context')!=='Reset context')return;
         await this.call({op:'public_boundary',session:this.key,confirmed:true});this.clearProposal();this.clearWorkspace();await this.history();return;
