@@ -1,5 +1,6 @@
 """Typed local library operations for the desktop bridge; no arbitrary commands."""
 from dataclasses import asdict
+from bezzbrainos.tools.skills import local_skill
 import hashlib
 import json
 from bezzbrainos.storage.memory_discovery import contains_declaration, discover, safe_statement
@@ -26,6 +27,20 @@ def discovery(core, key, question):
 
 def dispatch_library(core, req, require, text):
     op = req['op']
+    if op == 'planner_items':
+        require(req, ('op',))
+        return {'items': core.planner.items()}
+    if op in ('planner_preview', 'planner_apply'):
+        if op == 'planner_preview':
+            require(req, ('op', 'command'))
+            return core.planner.run(text(req['command'], 400))
+        require(req, ('op', 'command', 'snapshot', 'confirmed'))
+        confirmed(req)
+        return core.planner.run(text(req['command'], 400), snapshot=text(req['snapshot'], 64), confirmed=True)
+    if op == 'local_skill':
+        require(req, ('op', 'skill', 'question', 'document_id', 'category'))
+        return {'report': local_skill(core.knowledge, text(req['skill'], 24), text(req['question'], 1600),
+                                     optional(req['document_id'], 64, text), optional(req['category'], 80, text))}
     if op == 'memory_catalog':
         require(req, ('op',))
         core.personal.reconcile()
@@ -51,6 +66,10 @@ def dispatch_library(core, req, require, text):
                 optional(req['document_id'],64,text), optional(req['category'],160,text))}
     if op in ('memory_prepare','knowledge_prepare','memory_send','knowledge_send'):
         fields = ('op','session','question','domain') if op.startswith('memory') else ('op','session','question','document_id','category')
+        skill = None
+        if op.startswith('knowledge') and 'skill' in req:
+            fields += ('skill',)
+            skill = text(req['skill'], 24)
         sending = op.endswith('_send')
         require(req, fields + (('snapshot','confirmed') if sending else ()))
         key = text(req['session'],64)
@@ -60,7 +79,7 @@ def dispatch_library(core, req, require, text):
         if is_memory:
             review = core.prepare_memory(key,question,optional(req['domain'],32,text))
         else:
-            review = core.prepare_knowledge(key,question,optional(req['document_id'],64,text),optional(req['category'],160,text))
+            review = core.prepare_knowledge(key, question, optional(req['document_id'],64,text), optional(req['category'],160,text), skill=skill)
         snapshot = digest(asdict(review))
         if not sending:
             return {'payload':review.payload,'snapshot':snapshot}
@@ -116,5 +135,5 @@ def confirmed(req):
         raise ValueError('Explicit local confirmation required.')
 
 
-OPERATIONS = frozenset('memory_audit memory_reaffirm memory_catalog document_catalog document_search memory_prepare knowledge_prepare memory_send knowledge_send memory_add discovery_save document_import memory_edit memory_delete document_meta document_refresh document_delete'.split())
+OPERATIONS = frozenset('planner_items planner_preview planner_apply local_skill memory_audit memory_reaffirm memory_catalog document_catalog document_search memory_prepare knowledge_prepare memory_send knowledge_send memory_add discovery_save document_import memory_edit memory_delete document_meta document_refresh document_delete'.split())
 CLOUD_OPERATIONS = frozenset(('ask','memory_send','knowledge_send'))

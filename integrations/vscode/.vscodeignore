@@ -3,3 +3,6 @@ test/**
 node_modules/**
 *.vsix
 .vscode/**
+ASTRA-*.md
+dist/**
+scripts/**

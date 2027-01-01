@@ -2,6 +2,8 @@
 
 The project targets general-purpose personal intelligence, low-friction access, per-prompt dynamic routing and quota efficiency. Versions are targets, not promises of dates or completed capability.
 
+Earlier entries record the acceptance status at each milestone. For current coverage see [1.0.0](releases/v1.0.0.md).
+
 | Version | Scope | Status |
 |---|---|---|
 | v0.13.0 | Quota-First Core, migration, first terminal, basic per-prompt routing | Windows acceptance for core and ordinary responses; simulated escalation |
@@ -25,14 +27,14 @@ The project targets general-purpose personal intelligence, low-friction access, 
 | v0.18 | Adaptive Quota Manager | CLI live acceptance and commit/push reported; live escalation and cross-platform acceptance pending |
 | v0.19.0 | Structured Personal Memory | Commit/push and local catalog acceptance reported; edit/removal acceptance pending |
 | v0.19.1 | Intelligent Memory Retrieval | Live reviewed Luna answer and subsequent public isolation reported; committed and tagged |
-| v0.19.2 | Automatic Memory Discovery | Terminal review implemented; live acceptance pending; dedicated IDE UI deferred |
+| v0.19.2 | Automatic Memory Discovery | Terminal review implemented. Native IDE dialogs followed in v0.19.4. Live acceptance pending |
 | v0.19.3 | Knowledge Library Evolution | Terminal import, index management and reviewed retrieval implemented; live acceptance pending |
 | v0.19.4 | Memory Management UI | Implemented; desktop acceptance pending |
-| v0.19.5 | Long-Term Memory Optimization | Local audit and explicit freshness review implemented; desktop acceptance and v0.19 consolidation pending |
-| v0.20 | University & Learning Skills | Planned |
-| v0.21 | Entrepreneurship & Research Skills | Planned |
-| v0.22 | Personal Planning & Goal Management | Planned |
-| v0.23 | Task Planning & Automation | Planned |
-| v1.0 | Unified personal assistant validation | Planned |
+| v0.19.5 | Long-Term Memory Optimization | Local audit, freshness review and consolidation changes included. Desktop acceptance pending |
+| v0.20 | University & Learning Skills | Local recall exercises and reviewed lessons, flashcards and quizzes |
+| v0.21 | Entrepreneurship & Research Skills | Local break-even analysis and document research, reviewed briefs, comparisons and business experiments |
+| v0.22 | Personal Planning & Goal Management | Persistent goals, progress, due dates and agenda |
+| v0.23 | Task Planning & Automation | Linked tasks, recurring schedules and transactional plan templates |
+| v1.0.0 | Unified personal assistant | [Stable local release](releases/v1.0.0.md) with a matched Python core and desktop VSIX. See the release notes for validation limits. |
 
 Use a disposable independent project for coding benchmarks, never protected university or employer/client projects. Measure quality, latency, tool success, actual attempts and observed quota change; compare comparable workloads and keep synthetic benchmarks separate from real data.

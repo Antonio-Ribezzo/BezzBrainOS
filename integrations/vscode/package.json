@@ -1,8 +1,8 @@
 {
   "name": "bezzbrainos",
   "displayName": "BezzBrainOS",
-  "description": "Connect the BezzBrainOS local core to VS Code.",
-  "version": "0.19.5",
+  "description": "Use your BezzBrainOS conversations, library, study tools and planner in VS Code.",
+  "version": "1.0.0",
   "publisher": "bezzbrainos-local",
   "license": "MIT",
   "repository": {"type": "git", "url": "https://github.com/Antonio-Ribezzo/BezzBrainOS.git"},
@@ -18,6 +18,8 @@
     "viewsContainers": {"activitybar": [{"id": "bezzbrainos", "title": "BezzBrainOS", "icon": "media/activity-brain.svg"}]},
     "views": {"bezzbrainos": [{"type": "webview", "id": "bezzbrainos.chat", "name": "Assistant", "icon": "media/activity-brain.svg"}]},
     "commands": [
+      {"command": "bezzbrainos.planner", "title": "BezzBrainOS: Open local planner"},
+      {"command": "bezzbrainos.economics", "title": "BezzBrainOS: Calculate break-even"},
       {"command": "bezzbrainos.askWorkspaceAuto", "title": "BezzBrainOS: Ask workspace with automatic context"},
       {"command": "bezzbrainos.reviewGit", "title": "BezzBrainOS: Review staged Git changes"},
       {"command": "bezzbrainos.runTestTask", "title": "BezzBrainOS: Run configured test task"},

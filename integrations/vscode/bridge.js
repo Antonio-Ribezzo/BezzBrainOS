@@ -3,11 +3,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const {StringDecoder} = require('node:string_decoder');
+const extensionVersion = require('./package.json').version;
 
 // Only the explicitly selected installation is executed; never the open workspace.
 function launchSpec(root, platform=process.platform) {
   if (typeof root !== 'string' || !path.isAbsolute(root)) throw Error('Select a trusted BezzBrainOS installation first.');
-  if (!fs.existsSync(path.join(root,'bezzbrainos','ide_bridge.py'))) throw Error('Select a BezzBrainOS v0.17+ installation.');
+  if (!fs.existsSync(path.join(root,'bezzbrainos','ide_bridge.py'))) {
+    throw Error('In Setup, select the BezzBrainOS root containing bezzbrainos/ide_bridge.py and VERSION.');
+  }
+  const versionPath = path.join(root,'VERSION');
+  let version;
+  try { version = fs.readFileSync(versionPath,'utf8').trim(); }
+  catch { throw Error('Cannot read VERSION. Select the complete BezzBrainOS installation in Setup.'); }
+  if (version !== extensionVersion) {
+    throw Error(`Core and extension versions differ. Select the BezzBrainOS ${extensionVersion} core in Setup or install the matching VSIX.`);
+  }
   const venv = platform === 'win32' ? path.join(root,'.venv','Scripts','python.exe') : path.join(root,'.venv','bin','python');
   return {exe:fs.existsSync(venv)?venv:(platform==='win32'?'python':'python3'), args:['-B','-u','-m','bezzbrainos.ide_bridge'], cwd:root};
 }

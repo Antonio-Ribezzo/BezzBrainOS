@@ -163,7 +163,7 @@ def make_rich(plain=False):
 
 COMMANDS = ('/new','/sessions','/resume','/history','/cloud','/local','/global-local',
             '/global-cloud','/private','/public','/share','/memory','/remember','/memory-search','/memory-find','/memory-ask','/memory-audit','/memory-reaffirm','/memory-show','/memory-edit','/forget','/documents',
-            '/document-import','/document-show','/document-meta','/document-refresh','/document-delete','/knowledge-ask','/search','/usage','/budget','/models','/weighted-budget','/quota','/quota-windows','/help','/exit')
+            '/document-import','/document-show','/document-meta','/document-refresh','/document-delete','/knowledge-ask','/search','/planner','/drill','/sources','/economics','/skill','/usage','/budget','/models','/weighted-budget','/quota','/quota-windows','/help','/exit')
 
 
 def command_candidates(before_cursor):

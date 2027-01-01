@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0 (local stable release)
+
+- Integrate study and research skills, business calculations and the shared planner from the 1.0 candidates.
+- Check the core version before starting Python. Reject non-local selections and missing default stores in Setup.
+- Add [Italian installation and upgrade instructions](integrations/vscode/INSTALLAZIONE.md) for the local VSIX and [release notes](docs/releases/v1.0.0.md).
+
+## 1.0.0-rc.2 (local candidate)
+
+- Invalidate stale planner confirmations across independent stores and after inverse changes. Keep the revision and the plan in one transaction.
+- Keep slash commands out of ordinary cloud chat. Match accented Italian terms and short abbreviations in local exercises.
+- Improve planner prompts and preserve explicit library scopes in VS Code.
+
+## 1.0.0-rc.1 (local candidate)
+
+- Add local study exercises, source comparisons and unit economics. Offer seven reviewed Knowledge Library skills using the same single Luna request, isolation and budget policy.
+- Add a local SQLite planner, goals and progress, agenda, recurring tasks and three templates. The terminal and VS Code preview mutations before atomic application.
+- Clarify IDE discovery, tighten confirmations and record timestamps, support quoted categories and keep new terminal commands out of ordinary cloud chat.
+- See [usage and acceptance](docs/SKILLS-AND-PLANNER.md). Back up the data store before upgrading. Existing databases gain an additive planner table.
+
 ## v0.19.5 — Long-Term Memory Optimization
 
 - Add local bilingual lexical memory audit: possible duplicates, explicit polarity/numeric conflicts and review-due records, scoped by domain and configurable age threshold. Suggestions only; no automatic resolution.

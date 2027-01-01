@@ -1,6 +1,6 @@
 # BezzBrainOS command reference
 
-**Applies to v0.19.5 — Long-Term Memory Optimization.** This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
+**Applies to v1.0.0.** See [planner and skills](SKILLS-AND-PLANNER.md) for all new commands. This is the consolidated reference for the current Python terminal and VS Code desktop extension. Historical PersonalAIOS interfaces are not included. See [installation](INSTALLATION.md), the [user guide](USER-GUIDE.md) and [VS Code integration](VSCODE-INTEGRATION.md) for setup and deeper workflows.
 
 ## 1. Command conventions
 
@@ -181,7 +181,7 @@ I prefer learning through practical examples.
 
 The local engine can propose `study/preferences` and the original statement. Enter `Save` (or `YES`) to store it as a restricted manual memory, `Ignore` (or any unrecognized action) to decline, or `Edit` to revise it. Actions are case-insensitive. With `Edit`, enter a full `DOMAIN/CATEGORY TEXT` replacement, for example `study/preferences Prefer short worked examples.` Then inspect the replacement and confirm with `YES`. An empty replacement or declined confirmation cancels it. `/memory` lists the resulting record and its actual ID.
 
-This review is not a cloud chat turn: no inference or transcript entry is created. At most three new candidates are proposed, only from short declaration-only input matching supported English/Italian patterns. Existing equivalent text is left unchanged. Mixed tasks, ambiguous text, sensitive markers and private sessions do not create automatic proposals; if a declaration is recognized, the terminal does not forward it. Restate any independent public task separately, or use `/remember` for intentional local storage. Classification and filtering are heuristic. The dedicated IDE memory review is deferred; the shared automatic cloud gate also blocks recognized declarations. No new slash command is required. `/memory-ask` checks session consent and budget before showing a preview, and still revalidates at dispatch.
+This review is not a cloud chat turn: no inference or transcript entry is created. At most three new candidates are proposed, only from short declaration-only input matching supported English/Italian patterns. Existing equivalent text is left unchanged. Mixed tasks, ambiguous text, sensitive markers and private sessions do not create automatic proposals; if a declaration is recognized, the terminal does not forward it. Restate any independent public task separately, or use `/remember` for intentional local storage. Classification and filtering are heuristic. The IDE now offers native Save/Edit/Ignore dialogs and the shared automatic cloud gate also blocks recognized declarations. No new slash command is required. `/memory-ask` checks session consent and budget before showing a preview, and still revalidates at dispatch.
 
 ### Long-term memory review (v0.19.5)
 
@@ -223,6 +223,8 @@ To permit reviewed cloud use of a synthetic or otherwise shareable document, exp
 All other document commands are local and do not invoke GPT. More restrictive visibility changes, refresh and deletion lock source-linked conversations permanently to local use; they do not erase old chat text, originals, backups or provider records. PDF support is optional: install `requirements-documents.txt` using the application's virtual environment. See [Knowledge Library](KNOWLEDGE-LIBRARY.md) for parsing limits, security and supported location types.
 
 ## 8. VS Code desktop extension
+
+[Installazione in VS Code](../integrations/vscode/INSTALLAZIONE.md) covers the VSIX, the matching core and the local smoke test.
 
 Requires a trusted local workspace, the configured trusted core checkout, Python 3.12+ and compatible provider authentication for cloud operations. The extension and CLI share default-store state. See [VS Code integration](VSCODE-INTEGRATION.md) for launching the development host and local packaging.
 
@@ -300,3 +302,7 @@ The Assistant, Memory and Knowledge tabs share the same local core installation.
 Ask using evidence uses the current conversation and domain/project filter (the memory category and catalog text filters affect listing only). Review the exact read-only `library-review.txt`, then click Send reviewed evidence and explicitly confirm. Cancel or expiry sends nothing. The core recomputes the review before sending and refuses stale snapshots. Only Luna is used, with existing privacy, budget and source-link rules. The query and answer are excluded from automatic cloud reuse.
 
 Recognized personal declarations in ordinary Assistant requests now trigger local Save/Edit/Ignore review, matching the terminal workflow. There is no automatic cloud call or saved chat turn.
+
+## Skills and local planning
+
+See [Skills and planner](SKILLS-AND-PLANNER.md) for the shared CLI and VS Code workflows, persistence, limits and validation. The terminal exposes `/planner`, `/drill`, `/sources`, `/economics` and `/skill`. The sidebar exposes Planner, Economics and Knowledge → Skills. Local results stay outside chat history. Only reviewed document skills use cloud inference.

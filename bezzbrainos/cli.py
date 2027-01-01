@@ -9,6 +9,7 @@ from bezzbrainos.storage.memory_quality import audit, format_report, parse_scope
 from bezzbrainos.storage.knowledge_review import query_scope as knowledge_scope
 from bezzbrainos.storage.document_import import local_path
 from bezzbrainos.storage.knowledge import metadata
+from bezzbrainos.tools.skills import local_skill, INSTRUCTIONS
 from bezzbrainos.storage.memory_discovery import contains_declaration, discover, safe_statement
 from bezzbrainos.storage.personal_memory import CATEGORIES, check_domain, normalized
 from bezzbrainos.storage.migration import copy_legacy, exclusive_runtime
@@ -70,6 +71,12 @@ HELP='''Commands (local unless explicitly noted):
  /document-refresh ID PATH  Confirm replacement of indexed text (restricted)
  /document-delete ID       Confirm removal of indexed document
  /search [--document ID | --category CATEGORY] QUERY   Search local indexed excerpts
+ /planner [COMMAND]        Local agenda, goals, tasks and recurring plans. Use /planner help
+ /drill [SCOPE] TOPIC      Local fill-in exercise with an answer key
+ /sources [SCOPE] TOPIC    Local evidence from distinct documents
+ /economics FIXED PRICE VARIABLE [UNITS]  Local break-even scenario
+ /skill MODE [SCOPE] TOPIC Review once for Luna. Modes: quiz cards lesson brief compare venture interview
+                           SCOPE is --document ID or --category CATEGORY
  /knowledge-ask [--document ID | --category CATEGORY] QUERY   Review eligible excerpts for one Luna call
  /usage                    Local execution ledger and estimated daily budget
  /budget CALLS TOKENS      Set daily limits (not official Plus quota)
@@ -84,7 +91,8 @@ Normal prompts: local review of recognized personal declarations; Python fast pa
 
 def status(core, adapter, key, presentation=None):
     s=core.memory.get(key);p=core.session_policy(key);b=core.budget()
-    title='BezzBrainOS v0.19.5 | Terminal & IDE'
+    from bezzbrainos import __version__
+    title = f'BezzBrainOS v{__version__} | Terminal & IDE'
     if presentation: presentation.banner(title)
     else: heading(title)
     out(f'Session: {s["title"]} [{key}] | '+('PRIVATE' if s['private'] else 'Cloud opt-in '+('ON' if p['cloud'] else 'OFF')))
@@ -339,9 +347,28 @@ def command(core,key,line,preview=None):
         hits=core.knowledge.search(question,doc_id,category)
         out(f'Local excerpts: {len(hits)}')
         for hit in hits:out(f'\n{hit["doc_id"]} | {hit["title"]} — {hit["location"]} | passage {hit["chunk_no"]}\n{hit["content"]}')
-    elif cmd=='/knowledge-ask':
+    elif cmd == '/planner':
+        action = arg or 'agenda'
+        proposal = core.planner.run(action)
+        out(proposal['report'])
+        if 'snapshot' in proposal:
+            if confirm('Apply these changes to your local planner?'):
+                out(core.planner.run(action, snapshot=proposal['snapshot'], confirmed=True)['report'])
+            else:
+                out('Plan unchanged.')
+    elif cmd in ('/drill', '/sources'):
+        question, doc_id, category = knowledge_scope(arg)
+        out(local_skill(core.knowledge, cmd[1:], question, doc_id, category))
+    elif cmd == '/economics':
+        out(local_skill(core.knowledge, 'economics', arg))
+    elif cmd in ('/knowledge-ask', '/skill'):
+        skill = None
+        if cmd == '/skill':
+            skill, _, arg = arg.partition(' ')
+            if skill not in INSTRUCTIONS:
+                raise ValueError('Choose a skill from ' + ', '.join(INSTRUCTIONS))
         question,doc_id,category=knowledge_scope(arg)
-        review=core.prepare_knowledge(key,question,doc_id,category)
+        review=core.prepare_knowledge(key,question,doc_id,category,skill=skill)
         out('Exact current request for one-time Luna sharing (no previous transcript):\n'+review.payload)
         if confirm('Send the reviewed excerpts and task to Luna once? The request and answer are retained locally and excluded from automatic cloud reuse. Share only information you may disclose.'):
             if isinstance(preview,RichPreview):preview.begin()

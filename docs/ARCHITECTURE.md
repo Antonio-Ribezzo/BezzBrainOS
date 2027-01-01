@@ -78,7 +78,7 @@ The runtime reads local ledger metadata before Luna and re-evaluates an escalati
 
 ## Reviewed declaration discovery (v0.19.2)
 
-`storage/memory_discovery.py` implements a pure bounded declaration classifier using English/Italian lexical patterns, domain hints, duplicate screening and conservative exclusions. The CLI intercepts recognized declarations before ordinary dispatch; users approve each proposed restricted manual fact or edit/ignore it. Private sessions are not mined. No chat turn is saved for the review, and no new provider call or schema is introduced. Mixed or unsupported recognized declarations remain local; ordinary automatic dispatch in the shared core also checks the broader declaration cue. IDE review controls are deferred. `Core.prepare_memory` now rejects unauthorized/private sessions or blocked budgets before preparing a cloud review, with dispatch validation unchanged. See [Personal memory](PERSONAL-MEMORY.md).
+`storage/memory_discovery.py` implements a pure bounded declaration classifier using English/Italian lexical patterns, domain hints, duplicate screening and conservative exclusions. The CLI intercepts recognized declarations before ordinary dispatch; users approve each proposed restricted manual fact or edit/ignore it. Private sessions are not mined. No chat turn is saved for the review, and no new provider call or schema is introduced. Mixed or unsupported recognized declarations remain local; ordinary automatic dispatch in the shared core also checks the broader declaration cue. Native IDE review dialogs followed in v0.19.4. `Core.prepare_memory` now rejects unauthorized/private sessions or blocked budgets before preparing a cloud review, with dispatch validation unchanged. See [Personal memory](PERSONAL-MEMORY.md).
 
 ## Reviewed Knowledge Library retrieval (v0.19.3)
 
@@ -91,3 +91,7 @@ The webview's local catalog pages use the existing typed JSONL bridge. `library_
 ## Local memory quality (v0.19.5)
 
 `storage/memory_quality.py` analyzes the local catalog with bounded pairwise comparisons by domain/category and age rules. It returns read-only candidate findings and counts, never automatically changing the catalog or cloud context. The new `personal_fact_reviews` table has one row per explicitly reaffirmed fact, a foreign key with cascading deletion, and a UTC review timestamp. `PersonalMemory.reaffirm` uses an immediate write transaction and checks the displayed catalog snapshot; editing invalidates review metadata. The CLI and typed IDE bridge share the same report and persistence services. No provider, external network, new dependencies or automatic changes to retrieval are introduced.
+
+## Skills and local planning
+
+See [Skills and planner](SKILLS-AND-PLANNER.md) for the shared CLI and VS Code workflows, persistence, limits and validation. The terminal exposes `/planner`, `/drill`, `/sources`, `/economics` and `/skill`. The sidebar exposes Planner, Economics and Knowledge → Skills. Local results stay outside chat history. Only reviewed document skills use cloud inference.

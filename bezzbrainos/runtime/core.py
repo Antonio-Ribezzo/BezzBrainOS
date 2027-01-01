@@ -1,11 +1,12 @@
 """BezzBrainOS: synchronous, transport-independent, quota-first core.
 
 One session owns history, never a provider. All cloud dispatch is host-authorized.
-Only read-only deterministic operations are enabled in this increment.
+Planner mutations are local, explicitly reviewed and separate from model dispatch.
 """
 from dataclasses import dataclass
 import json, re, time, uuid
 from bezzbrainos.storage.memory import Memory
+from bezzbrainos.storage.planner import Planner
 from bezzbrainos.storage.personal_memory import PersonalMemory, candidates
 from bezzbrainos.storage.memory_discovery import contains_declaration
 from bezzbrainos.storage.memory_retrieval import MemoryReview, prepare as prepare_memory_review
@@ -162,6 +163,7 @@ class Core:
     def __init__(self,data,adapter):
         self.memory=Memory(data/'conversations.sqlite3')
         self.knowledge=Knowledge(data/'knowledge.sqlite3')
+        self.planner = Planner(self.memory)
         self.personal=PersonalMemory(self.memory)
         self.personal.reconcile()
         self.ledger=UsageLedger(self.memory)
@@ -198,12 +200,12 @@ class Core:
     def consent(self,key,enabled,tier='luna',*,confirmed=False):
         if type(enabled) is not bool or tier not in MODELS:
             raise ValueError('Invalid session policy.')
-        if enabled and (not confirmed or self.memory.get(key)['private']):
+        if enabled and (confirmed is not True or self.memory.get(key)['private']):
             raise Blocked('Cloud consent must be explicit, and private sessions cannot be unlocked.')
         with self.memory.connect() as db:
             db.execute('INSERT INTO bezz_session_policy(session_id,cloud,tier) VALUES(?,?,?) ON CONFLICT(session_id) DO UPDATE SET cloud=excluded.cloud,tier=excluded.tier',(key,int(enabled),tier))
     def public_boundary(self,key,*,confirmed=False):
-        if not confirmed or self.memory.get(key)['private'] or not self.session_policy(key)['cloud']:
+        if confirmed is not True or self.memory.get(key)['private'] or not self.session_policy(key)['cloud']:
             raise Blocked('A public context boundary requires explicit consent in a cloud-authorized non-private session.')
         with self.memory.connect() as db:
             last=db.execute('SELECT COALESCE(MAX(id),0) FROM turns WHERE conversation_id=?',(key,)).fetchone()[0]
@@ -302,16 +304,16 @@ class Core:
         self.memory.lock_source_conversations(key)
         self.knowledge.delete(key)
 
-    def prepare_knowledge(self,key,question,document_id=None,category=None):
+    def prepare_knowledge(self,key,question,document_id=None,category=None,*,skill=None):
         self.personal.reconcile()
         if self.memory.get(key)['private'] or not self.session_policy(key)['cloud']:
             raise Blocked('Document sharing requires a cloud-authorized non-private session. No review or cloud call.')
         if not self.budget()['allowed']:
             raise Blocked('Cloud budget reached or global Local Only enabled. No review or cloud call.')
-        return prepare_knowledge_review(self.knowledge,key,question,document_id,category)
+        return prepare_knowledge_review(self.knowledge,key,question,document_id,category,skill=skill)
 
     def ask_knowledge(self,key,review,*,confirmed=False):
-        if not confirmed or not isinstance(review,KnowledgeReview) or review.session != key:
+        if confirmed is not True or not isinstance(review,KnowledgeReview) or review.session != key:
             raise Blocked('Document sharing requires explicit confirmation of this session snapshot.')
         return self.ask(key,review.payload,share_current=True,confirmed=True,knowledge_review=review)
 
@@ -324,7 +326,7 @@ class Core:
         return prepare_memory_review(self.personal,key,question,domain)
 
     def ask_memory(self,key,review,*,confirmed=False):
-        if not confirmed or not isinstance(review,MemoryReview) or review.session != key:
+        if confirmed is not True or not isinstance(review,MemoryReview) or review.session != key:
             raise Blocked('Memory sharing requires explicit confirmation of this session snapshot.')
         return self.ask(key,review.payload,share_current=True,confirmed=True,memory_review=review)
 
@@ -332,7 +334,9 @@ class Core:
         check_cancelled=getattr(self.adapter,"check_cancelled",lambda:None)
         check_cancelled()
         start=time.monotonic();question=question.strip()
-        if share_current and not confirmed:raise Blocked('One-time cloud sharing requires explicit confirmation.')
+        if not share_current and question.startswith('/'):
+            raise Blocked('Use the terminal for slash commands or choose the matching sidebar action. No cloud call.')
+        if share_current and confirmed is not True:raise Blocked('One-time cloud sharing requires explicit confirmation.')
         if not question or len(question)>12000:raise ValueError('Empty or oversized request.')
         self.personal.reconcile()
         session=self.memory.get(key);policy=self.session_policy(key)
@@ -340,7 +344,7 @@ class Core:
         if knowledge_review is not None:
             if not (memory_review is None and share_current and confirmed and isinstance(knowledge_review,KnowledgeReview) and knowledge_review.session==key):
                 raise Blocked('Invalid document review authorization.')
-            current=self.prepare_knowledge(key,knowledge_review.question,knowledge_review.document_id,knowledge_review.category)
+            current=self.prepare_knowledge(key,knowledge_review.question,knowledge_review.document_id,knowledge_review.category,skill=knowledge_review.skill)
             if current!=knowledge_review or question!=current.payload:
                 raise Blocked('Document snapshot changed. Review again before sending.')
             reviewed_sources=json.loads(current.fingerprint)
@@ -401,6 +405,11 @@ class Core:
             answer=final_answer(raw)
             if not answer or len(answer)>32000:raise ValueError('Invalid response length.')
         if reviewed_sources:
+            if knowledge_review.skill:
+                cited = set(re.findall(r'\[(K[0-9]+)\]', answer))
+                allowed = {source['label'] for source in reviewed_sources}
+                if not cited or cited - allowed:
+                    answer = 'Source check warning: missing or unknown citation labels. Check the reviewed passages.\n\n' + answer
             answer+=knowledge_footer(reviewed_sources)
         seconds=time.monotonic()-start
         check_cancelled()

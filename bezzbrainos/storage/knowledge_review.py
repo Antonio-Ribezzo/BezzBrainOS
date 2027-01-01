@@ -1,5 +1,6 @@
 """Immutable one-shot review of selected shareable document excerpts."""
 from dataclasses import dataclass
+from bezzbrainos.tools.skills import INSTRUCTIONS
 import json
 from bezzbrainos.storage.knowledge import MAX_REFERENCE_CHARS
 from bezzbrainos.storage.memory_retrieval import eligible_text
@@ -12,7 +13,14 @@ def query_scope(argument):
     document_id = category = None
     if argument.startswith('--'):
         option, _, rest = argument.partition(' ')
-        value, _, argument = rest.strip().partition(' ')
+        rest = rest.strip()
+        if option == '--category' and rest.startswith('"'):
+            value, end = json.JSONDecoder().raw_decode(rest)
+            if not rest[end:].startswith(' '):
+                raise ValueError('Enter a space after the quoted category.')
+            argument = rest[end:].strip()
+        else:
+            value, _, argument = rest.partition(' ')
         if option not in ('--document','--category') or not value:
             raise ValueError('Use --document ID or --category CATEGORY before the query.')
         if option == '--document':
@@ -32,9 +40,12 @@ class KnowledgeReview:
     category: str | None
     payload: str
     fingerprint: str
+    skill: str | None = None
 
 
-def prepare(knowledge, session, question, document_id=None, category=None):
+def prepare(knowledge, session, question, document_id=None, category=None, *, skill=None):
+    if skill is not None and (not isinstance(skill, str) or skill not in INSTRUCTIONS):
+        raise ValueError('Unknown document skill.')
     if not question.strip() or len(question) > MAX_QUERY:
         raise ValueError('Provide a nonempty document query (up to 1600 characters).')
     if document_id:
@@ -42,7 +53,7 @@ def prepare(knowledge, session, question, document_id=None, category=None):
         if doc['visibility'] not in ('personal', 'public'):
             raise ValueError('Restricted document is local only; nothing will be sent.')
     selected, sources = [], []
-    for hit in knowledge.search(question, document_id, category, shareable_only=True):
+    for hit in knowledge.search(question, document_id, category, shareable_only=True, distinct_documents=skill == 'compare'):
         if not all(eligible_text(hit[k]) for k in ('title','location','content')):
             continue
         label = f'K{len(selected)+1}'
@@ -57,7 +68,12 @@ def prepare(knowledge, session, question, document_id=None, category=None):
                'Respond in the language of the task field unless another language is requested. Cite [K1], [K2], etc. '
                'State when evidence is insufficient; do not invent facts or source labels.\n'
                + json.dumps({'task':question,'reviewed_excerpts':selected},ensure_ascii=True,indent=2))
-    return KnowledgeReview(session,question,document_id,category,payload,json.dumps(sources,ensure_ascii=True,sort_keys=True))
+    if skill == 'compare' and len(sources) < 2:
+        raise ValueError('Comparison needs at least two eligible documents. Select a broader scope.')
+    if skill:
+        payload = INSTRUCTIONS[skill] + '\n' + payload
+    return KnowledgeReview(session, question, document_id, category, payload,
+                           json.dumps(sources, ensure_ascii=True, sort_keys=True), skill)
 
 
 def footer(sources):

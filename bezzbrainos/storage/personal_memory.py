@@ -17,7 +17,7 @@ MAX_ITEMS = 5
 
 
 def timestamp():
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return datetime.now(timezone.utc).isoformat(timespec='microseconds')
 
 
 def init_tables(db):

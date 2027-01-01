@@ -31,9 +31,12 @@ def chunks(text):
         start = end - OVERLAP
 
 
+def search_terms(query):
+    return list(dict.fromkeys(w.casefold() for w in re.findall(r'[^\W_]+', query) if 2 <= len(w) <= 64 and w.casefold() not in STOP))[:24]
+
+
 def match_expression(query):
-    words = list(dict.fromkeys(w.casefold() for w in re.findall(r'[^\W_]+', query) if 2 <= len(w) <= 64 and w.casefold() not in STOP))[:24]
-    return ' OR '.join('"'+w+'"' for w in words)
+    return ' OR '.join('"'+w+'"' for w in search_terms(query))
 
 
 def metadata(category, visibility):
@@ -153,7 +156,7 @@ class Knowledge:
             db.execute('DELETE FROM passages WHERE doc_id=?',(key,))
             db.execute('DELETE FROM passage_locations WHERE doc_id=?',(key,))
 
-    def search(self, query, document_id=None, category=None, *, shareable_only=False):
+    def search(self, query, document_id=None, category=None, *, shareable_only=False, distinct_documents=False):
         expression = match_expression(query)
         if not expression:
             return []
@@ -171,7 +174,16 @@ class Knowledge:
             if category:
                 sql += ' AND d.category=?'
                 args.append(category)
-            sql += ' ORDER BY bm25(passages,0,0,2,1),p.rowid LIMIT ?'
+            sql += ' ORDER BY bm25(passages,0,0,2,1),p.rowid'
+            if distinct_documents:
+                selected = {}
+                for row in db.execute(sql, args):
+                    if row['doc_id'] not in selected:
+                        selected[row['doc_id']] = dict(row)
+                        if len(selected) == MAX_HITS:
+                            break
+                return list(selected.values())
+            sql += ' LIMIT ?'
             args.append(MAX_HITS)
             return [dict(r) for r in db.execute(sql,args)]
 

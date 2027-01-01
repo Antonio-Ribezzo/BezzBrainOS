@@ -38,7 +38,7 @@ class OpenCodeAdapter:
 
     def check(self):
         check_agent(self.workspace)
-        expected={'opencode.json':'c1ae547ae4f15d0ee1cfda1a004feb141212442c00149b3db253c661cc83a92b', '.opencode/agents/direct-answer.md':'6eb86e1e214b14da63b65edcbe49ccda8111cdc0969965c209669c62ac63ca89'}
+        expected={'opencode.json':'c1ae547ae4f15d0ee1cfda1a004feb141212442c00149b3db253c661cc83a92b', '.opencode/agents/direct-answer.md':'3b7f1c4ec8cfed335cf60174cbcc92e7f7c11d42dcb19d08fb2a1bafd513c206'}
         for name,digest in expected.items():
             file=self.workspace/name
             # Normalize CRLF for Windows extraction/editors; no other changes accepted.

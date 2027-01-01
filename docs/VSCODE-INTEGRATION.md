@@ -1,6 +1,8 @@
-# VS Code integration (desktop preview)
+# VS Code desktop integration
 
-BezzBrainOS v0.17.0 adds a locally installable VS Code extension. It is an IDE interface to the existing Python core, not a second assistant or an autonomous coding agent. No HTTP server, additional model, direct provider credentials or mandatory coding-agent wrapper is needed. The extension requires VS Code 1.90+ and an initialized, trusted BezzBrainOS checkout running Python 3.12+. OpenCode and provider authentication are separate requirements for cloud calls. The extension targets local desktop VS Code on Windows, macOS and Linux; web and remote workspaces have not been validated.
+**Install the packaged extension** · [Guida italiana per installazione, aggiornamento e ripristino](../integrations/vscode/INSTALLAZIONE.md). Install `integrations/vscode/bezzbrainos-1.0.0.vsix` in your regular local profile, reload and select the initialized 1.0.0 root in Setup. The extension checks `VERSION` before launching the core. Setup expects the default `data/conversations.sqlite3`. Development hosts and packaging are optional.
+
+BezzBrainOS 1.0.0 includes a locally installable VS Code extension. It is an IDE interface to the existing Python core, not a second assistant or an autonomous coding agent. No HTTP server, additional model, direct provider credentials or mandatory coding-agent wrapper is needed. The extension requires VS Code 1.90+ and an initialized, trusted BezzBrainOS checkout running Python 3.12+. OpenCode and provider authentication are separate requirements for cloud calls. The extension targets local desktop VS Code on Windows, macOS and Linux; web and remote workspaces have not been validated.
 
 ## Start a development host
 
@@ -32,7 +34,7 @@ cd integrations/vscode
 npx --yes @vscode/vsce package --no-dependencies
 ```
 
-This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-0.18.0.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-0.18.0.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
+This downloads a third-party build tool if absent; review its version and provenance before running. On Windows PowerShell, use `npx.cmd --yes @vscode/vsce package --no-dependencies` if script execution policy blocks `npx.ps1`. The expected filename for this release is `bezzbrainos-1.0.0.vsix`. Install it using Extensions: Install from VSIX, or `code --install-extension ./bezzbrainos-1.0.0.vsix` from the extension directory. Close development hosts before testing the installed extension. Setup still points to a trusted local core checkout; VSIX does not embed the core, credentials or runtime data. The extension is not published to the Marketplace. Its local publisher identifier does not claim a registered Marketplace publisher. Development-host startup is sufficient to test it without a packaging download.
 
 ## Chat and shared state
 
@@ -74,7 +76,7 @@ The inventory is limited to 240 candidates and common source/text extensions; th
 
 9. Use Ask workspace to select two disposable source files, inspect numbered excerpts, decline, then repeat and approve. Check that the unselected file is absent, optionally include existing diagnostics, and inspect the response citations.
 
-Automated tests use temporary SQLite databases, synthetic subprocesses and fake provider responses. The extension UI, actual OpenCode streaming through VS Code and the native diff command require real desktop acceptance. The project is early-stage software, not a security sandbox.
+Automated tests use temporary databases and synthetic data. See [1.0.0 verification](releases/v1.0.0.md) for desktop and provider coverage.
 
 ## Staged Git review and local validation
 
@@ -95,3 +97,7 @@ Use the Memory or Knowledge tab to consult and manage the shared SQLite stores. 
 ## Local memory quality review (v0.19.5)
 
 The Memory tab has **Audit memory** (read-only, selected domain or all domains, default 90 days) and **Still current** per record. The audit opens a local virtual text editor with possible duplicates, conflicts and review-due IDs. It does not send anything to a model or automatically modify entries. Inspect the corresponding records; reaffirm a still-current statement using the native confirmation, or use existing Edit/Delete after checking the exact content. The bridge validates the current record snapshot before reaffirmation. Refresh the catalog after terminal changes. No change to cloud permissions or reviewed context reuse is implied. The audit is heuristic and can miss or misclassify relationships. The CLI supports a configurable review interval; see [Command Reference](COMMAND-REFERENCE.md).
+
+## Skills and local planning
+
+See [Skills and planner](SKILLS-AND-PLANNER.md) for the shared CLI and VS Code workflows, persistence, limits and validation. The terminal exposes `/planner`, `/drill`, `/sources`, `/economics` and `/skill`. The sidebar exposes Planner, Economics and Knowledge → Skills. Local results stay outside chat history. Only reviewed document skills use cloud inference.

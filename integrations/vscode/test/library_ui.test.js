@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {handleLibrary,reviewDiscovery,clearReview}=require('../library_ui');
+const {handleLibrary,reviewDiscovery,clearReview,localTools}=require('../library_ui');
 function fixture(t){
   const calls=[],events=[],decisions=[],inputs=[],picks=[];
   const row={id:'record',snapshot:'snapshot',domain:'study',category:'preferences',content:'Prefer accounting exercises.',visibility:'restricted'};
@@ -8,6 +8,64 @@ function fixture(t){
   const vscode={env:{},Uri:{parse:s=>({toString:()=>s})},workspace:{isTrusted:true,async openTextDocument(uri){return {getText:()=>host.diffs.get(uri.toString())};}},window:{async showTextDocument(){},async showInputBox(){return inputs.shift();},async showQuickPick(){return picks.shift();},async showWarningMessage(_msg,_opts,label){return decisions.shift()?label:undefined;},async showOpenDialog(){return [{scheme:'file',fsPath:'/local/example.md'}];}}};
   t.after(()=>clearReview(host));return {host,vscode,calls,events,decisions,inputs,picks,row};
 }
+test('planner requires an approved native preview and rechecks the installation',async t=>{
+  const f=fixture(t);
+  f.host.call=async req=>{f.calls.push(req);return req.op==='planner_preview'?{snapshot:'v1',report:'New plan'}:{report:'Saved'};};
+  const action={key:'plan study'};
+  f.picks.push(action,action,action);
+  f.inputs.push('today','Exam','today','Exam','today','Exam');
+  f.decisions.push(false,true);
+  await localTools(f.host,'planner',f.vscode);
+  assert.equal(f.calls.length,1);
+  await localTools(f.host,'planner',f.vscode);
+  assert.deepEqual(f.calls.at(-1),{op:'planner_apply',command:'plan study today Exam',snapshot:'v1',confirmed:true});
+  f.vscode.window.showWarningMessage=async()=>{f.host.root='changed';return 'Update planner';};
+  await assert.rejects(localTools(f.host,'planner',f.vscode),/Installation changed/);
+  assert.equal(f.calls.filter(r=>r.op==='planner_apply').length,1);
+});
+test('document skill keeps local drills offline and binds a cloud review to the original mode',async t=>{
+  const f=fixture(t);
+  f.picks.push({id:'drill'},{id:'quiz'});f.inputs.push('costs','costs');
+  const m={kind:'knowledge',op:'library_skill',category:'study'};
+  await handleLibrary(f.host,m,f.vscode);
+  assert.deepEqual(f.calls[0],{op:'local_skill',skill:'drill',category:'study',document_id:null,question:'costs'});
+  await handleLibrary(f.host,m,f.vscode);
+  assert.equal(f.calls[1].skill,'quiz');
+  f.decisions.push(true);
+  await handleLibrary(f.host,{kind:'knowledge',op:'library_send',id:f.host.libraryPending.id,skill:'venture'},f.vscode);
+  assert.equal(f.calls[2].skill,'quiz');
+  assert.equal(f.calls[2].snapshot,'digest');
+});
+test('planner collects a title separately and cancellation never prepares a change',async t=>{
+  const f=fixture(t);
+  f.picks.push({key:'task'},{key:'goal'});
+  f.inputs.push('-',undefined,'2027-05-01','Review notes');
+  await localTools(f.host,'planner',f.vscode);
+  assert.equal(f.calls.length,0);
+  await localTools(f.host,'planner',f.vscode);
+  assert.deepEqual(f.calls,[{op:'planner_preview',command:'goal 2027-05-01 Review notes'}]);
+});
+test('invalid scopes never widen a request to the entire library',async t=>{
+  const f=fixture(t);
+  for(const scope of [{kind:'knowledge',category:'x'.repeat(81)},{kind:'memory',domain:'invalid'},
+      {kind:'knowledge',id:'',snapshot:'old'}]){
+    f.inputs.push('costs');
+    await assert.rejects(handleLibrary(f.host,{op:'library_ask',...scope},f.vscode),/filter|catalog record/);
+  }
+  assert.equal(f.calls.length,0);
+  const category='📖'.repeat(45);
+  f.inputs.push('costs');
+  await handleLibrary(f.host,{op:'library_ask',kind:'knowledge',category},f.vscode);
+  assert.equal(f.calls[0].category,category);
+});
+test('local catalog mutation invalidates pending evidence immediately',async t=>{
+  const f=fixture(t);f.inputs.push('Study habits');
+  await handleLibrary(f.host,{kind:'memory',op:'library_ask'},f.vscode);
+  f.decisions.push(true);
+  await handleLibrary(f.host,{kind:'memory',op:'library_delete',id:f.row.id,snapshot:f.row.snapshot},f.vscode);
+  assert.equal(f.host.libraryPending,null);
+  assert.equal(f.host.diffs.size,0);
+});
 test('catalog is local and delete requires exact record and explicit confirmation',async t=>{
   const f=fixture(t),m={kind:'memory',op:'library_delete',id:f.row.id,snapshot:f.row.snapshot};
   await handleLibrary(f.host,{kind:'memory',op:'library_list'},f.vscode);assert.equal(f.events.at(-1).rows[0].content,f.row.content);

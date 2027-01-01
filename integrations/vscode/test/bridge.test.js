@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {spawn}=require('node:child_process');
 const {runBridge,launchSpec,replacement}=require('../bridge');
-function fixture(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz test '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));fs.mkdirSync(path.join(root,'bezzbrainos'));fs.writeFileSync(path.join(root,'bezzbrainos','ide_bridge.py'),'');return root;}
+function fixture(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz test '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));fs.mkdirSync(path.join(root,'bezzbrainos'));fs.writeFileSync(path.join(root,'bezzbrainos','ide_bridge.py'),'');fs.copyFileSync(path.resolve(__dirname,'../../../VERSION'),path.join(root,'VERSION'));return root;}
 function synthetic(script){return (exe,args,opts)=>{assert.equal(opts.shell,false);assert.equal(opts.env.PYTHONPATH,undefined);return spawn(process.execPath,['-e',script],opts);};}
 test('requires explicitly selected installation',()=>{assert.throws(()=>launchSpec('relative'));assert.throws(()=>launchSpec(os.tmpdir()));});
 test('selects venv and module without shell wrapper',t=>{const root=fixture(t);const v=path.join(root,'.venv','Scripts');fs.mkdirSync(v,{recursive:true});fs.writeFileSync(path.join(v,'python.exe'),'');const s=launchSpec(root,'win32');assert.equal(s.exe,path.join(v,'python.exe'));assert.deepEqual(s.args,['-B','-u','-m','bezzbrainos.ide_bridge']);});
@@ -14,7 +14,7 @@ test('strict replacement format only',()=>{assert.equal(replacement('```python\n
 test('real Node to Python bridge and persistent local session',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz real '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const repo=path.resolve(__dirname,'../../..');
-  for(const name of ['bezzbrainos','cloud-workspace'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
+  for(const name of ['bezzbrainos','cloud-workspace','VERSION'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
   const spec=launchSpec(root);
   const result=require('node:child_process').spawnSync(spec.exe,['-B','-m','bezzbrainos','--init'],{cwd:root,encoding:'utf8',timeout:20000});
   assert.equal(result.status,0,result.stdout+result.stderr);
@@ -24,6 +24,14 @@ test('real Node to Python bridge and persistent local session',async t=>{
   assert.equal(answer.text,'= 171');assert.equal(answer.calls.length,0);
   const history=await runBridge(root,{op:'history',session}).promise;
   assert.equal(history.turns.at(-1).answer,'= 171');
+  const command='plan launch today Synthetic pilot';
+  const plan=await runBridge(root,{op:'planner_preview',command}).promise;
+  assert.equal((await runBridge(root,{op:'planner_items'}).promise).items.length,0);
+  await runBridge(root,{op:'planner_apply',command,snapshot:plan.snapshot,confirmed:true}).promise;
+  const items=(await runBridge(root,{op:'planner_items'}).promise).items;
+  assert.equal(items.length,5);
+  assert.equal(items.filter(row=>row.parent===items.find(r=>r.kind==='goal').id).length,4);
+  assert.equal((await runBridge(root,{op:'history',session}).promise).total,1);
 });
 
 // The Activity Bar uses a monochrome alpha mask, not the opaque product logo.
@@ -49,7 +57,7 @@ test('typed context boundary failure survives bridge transport',async t=>{const 
 test('real stdio bridge delivers live snapshots before the final answer',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz streaming '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const repo=path.resolve(__dirname,'../../..');
-  for(const name of ['bezzbrainos','cloud-workspace'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
+  for(const name of ['bezzbrainos','cloud-workspace','VERSION'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
   const spec=launchSpec(root);
   const init=require('node:child_process').spawnSync(spec.exe,['-B','-m','bezzbrainos','--init'],{cwd:root,encoding:'utf8',timeout:20000});
   assert.equal(init.status,0,init.stdout+init.stderr);
@@ -85,7 +93,7 @@ raise SystemExit(b.main())`;
 test('real stdio library catalog and mutation share persistent local data without inference',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'bezz library '));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const repo=path.resolve(__dirname,'../../..');
-  for(const name of ['bezzbrainos','cloud-workspace'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
+  for(const name of ['bezzbrainos','cloud-workspace','VERSION'])fs.cpSync(path.join(repo,name),path.join(root,name),{recursive:true});
   const spec=launchSpec(root);
   const init=require('node:child_process').spawnSync(spec.exe,['-B','-m','bezzbrainos','--init'],{cwd:root,encoding:'utf8',timeout:20000});
   assert.equal(init.status,0,init.stdout+init.stderr);
@@ -96,4 +104,14 @@ test('real stdio library catalog and mutation share persistent local data withou
   const discovery=await call({op:'ask',session,question:'I prefer learning through practical examples.',share_current:false,confirmed:false});assert.equal(discovery.discovery.candidates.length,1);
   await call({op:'memory_delete',id:row.id,snapshot:row.snapshot,confirmed:true});assert.deepEqual((await call({op:'memory_catalog'})).rows,[]);
   assert.equal((await call({op:'budget'})).calls_started,0);
+});
+
+test('requires a readable matching version before starting Python',t=>{
+  const root=fixture(t);
+  const marker=path.join(root,'VERSION');
+  assert.equal(fs.readFileSync(marker,'utf8').trim(),require('../package.json').version);
+  fs.writeFileSync(marker,'1.0.0-rc.2');
+  assert.throws(()=>runBridge(root,{op:'sessions'}),/versions differ/);
+  fs.unlinkSync(marker);
+  assert.throws(()=>launchSpec(root),/Cannot read VERSION/);
 });

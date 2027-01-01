@@ -64,3 +64,7 @@ From the BezzBrainOS sidebar, select **Memory** or **Knowledge**. Both pages use
 ## Long-term memory review (v0.19.5)
 
 Run `/memory-audit` or `/memory-audit study 30` to see possible redundancies, conflicts and entries due for review. Inspect actual records; similar statements and different numbers may both be valid. Use `/memory-reaffirm ID` to mark a still-current statement, or the existing edit/delete commands to make an explicitly approved change. In VS Code, Memory → **Audit memory** opens the local report, and **Still current** confirms freshness of one record. These operations need no cloud call and do not authorize sharing. See [Personal memory](PERSONAL-MEMORY.md).
+
+## Skills and local planning
+
+See [Skills and planner](SKILLS-AND-PLANNER.md) for the shared CLI and VS Code workflows, persistence, limits and validation. The terminal exposes `/planner`, `/drill`, `/sources`, `/economics` and `/skill`. The sidebar exposes Planner, Economics and Knowledge → Skills. Local results stay outside chat history. Only reviewed document skills use cloud inference.

@@ -1,7 +1,7 @@
 ---
 description: BezzBrainOS direct-answer and routing adapter
 mode: primary
-steps: 2
+steps: 1
 permissions:
   - action: "*"
     resource: "*"

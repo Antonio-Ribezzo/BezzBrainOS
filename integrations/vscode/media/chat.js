@@ -67,6 +67,7 @@ for(const op of ['setup','refresh','new','local','boundary','usage'])by(op).oncl
 by('recover-context').onclick=()=>{if(!busy&&!by('context-recovery').hidden)send('boundary');};
 by('git-review').onclick=()=>{if(!busy)send('git_review');};
 by('run-test').onclick=()=>{if(!busy)send('run_test');};
+for(const id of ['planner','economics'])by(id).onclick=()=>{if(!busy)send(id);};
 by('workspace-auto').onclick=()=>{if(!busy)send('workspace_auto',{question:by('prompt').value});};
 by('workspace-ask').onclick=()=>{if(!busy)send('workspace_ask');};
 by('cloud').onclick=()=>send('cloud',{tier:by('tier').value});
@@ -103,7 +104,7 @@ function receiveChat(m){
 let libraryKind='assistant',libraryRows=[],libraryPage=0,libraryPending=null;
 function syncLibraryApproval(){const p=libraryPending,show=!!p&&p.kind===libraryKind;by('library-approval').hidden=!show;for(const id of ['library-review','library-send','library-discard'])by(id).disabled=busy||!show||(id==='library-send'&&!p.reviewed);}
 for(const [id,op] of [['library-review','library_review'],['library-send','library_send'],['library-discard','library_discard']])by(id).onclick=()=>{if(!busy&&libraryPending&&!by(id).disabled)send(op,{kind:libraryKind,id:libraryPending.id});};
-const libraryActions=['library-reload','library-create','library-audit','library-search','library-ask'];
+const libraryActions=['library-reload','library-create','library-audit','library-search','library-ask','library-skills','planner','economics'];
 function optionList(id,values){
   const select=by(id),previous=select.value;
   select.replaceChildren();
@@ -130,7 +131,7 @@ function renderLibrary(){
     const details=document.createElement('small');details.textContent=memory?`ID ${r.id} · ${r.manual_source?'Manual source':'Conversation source'} · Updated ${r.updated}${r.reviewed_at?' · Reviewed '+r.reviewed_at:''}`:`ID ${r.id} · ${r.source_type} · ${r.characters} characters · Updated ${r.updated}${r.warnings?' · '+r.warnings:''}`;card.append(details);
     const toolbar=document.createElement('div');toolbar.className='toolbar';card.append(toolbar);
     if(memory){button(toolbar,'Edit',()=>libraryMessage('library_edit',r));button(toolbar,'Still current',()=>libraryMessage('library_reaffirm',r));}
-    else{button(toolbar,'Metadata',()=>libraryMessage('library_meta',r));button(toolbar,'Refresh file',()=>libraryMessage('library_refresh',r));button(toolbar,'Search',()=>libraryMessage('library_search',r));button(toolbar,'Ask',()=>libraryMessage('library_ask',r));}
+    else{button(toolbar,'Metadata',()=>libraryMessage('library_meta',r));button(toolbar,'Refresh file',()=>libraryMessage('library_refresh',r));button(toolbar,'Search',()=>libraryMessage('library_search',r));button(toolbar,'Ask',()=>libraryMessage('library_ask',r));button(toolbar,'Skills',()=>libraryMessage('library_skill',r));}
     button(toolbar,'Delete',()=>libraryMessage('library_delete',r));list.append(card);
   }
   if(rows.length>30){const nav=document.createElement('div');nav.className='toolbar';if(libraryPage>0)button(nav,'Previous',()=>{libraryPage--;renderLibrary();});if((libraryPage+1)*30<rows.length)button(nav,'Next',()=>{libraryPage++;renderLibrary();});list.append(nav);}
@@ -144,6 +145,7 @@ function openLibrary(kind,request=true){
   const memory=kind==='memory';by('library-title').textContent=memory?'Personal Memory':'Knowledge Library';by('library-create').textContent=memory?'Add memory':'Import document';by('library-search').hidden=memory;by('library-audit').hidden=!memory;by('library-category').hidden=!memory;
   optionList('library-domain',[['','All'],...(memory?['general','life','study','work','business'].map(x=>[x,x]):[])]);
   optionList('library-category',[['','All categories'],...['identity','goals','projects','preferences','ideas'].map(x=>[x,x])]);
+  by('library-skills').hidden=memory;
   renderLibrary();if(request)libraryMessage('library_list');
 }
 for(const kind of ['assistant','memory','knowledge'])by('tab-'+kind).onclick=()=>{if(!busy)openLibrary(kind);};
@@ -152,6 +154,7 @@ by('library-create').onclick=()=>libraryMessage(libraryKind==='memory'?'library_
 by('library-audit').onclick=()=>libraryMessage('library_audit',null,libraryScope());
 by('library-search').onclick=()=>libraryMessage('library_search',null,libraryScope());
 by('library-ask').onclick=()=>libraryMessage('library_ask',null,libraryScope());
+by('library-skills').onclick=()=>libraryMessage('library_skill',null,libraryScope());
 for(const id of ['library-filter','library-domain','library-category'])by(id).oninput=()=>{libraryPage=0;renderLibrary();};
 window.addEventListener('message',({data:m})=>{
   receiveChat(m);

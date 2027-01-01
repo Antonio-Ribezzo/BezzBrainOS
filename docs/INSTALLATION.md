@@ -1,5 +1,7 @@
 # Installation — Windows, macOS and Linux
 
+**1.0.0 local distribution** · [Installazione in VS Code (italiano)](../integrations/vscode/INSTALLAZIONE.md). If using the ZIP, extract it and start in the directory containing `VERSION`. Skip cloning and changing directory below. The remote branch may differ. Initialize only a new installation.
+
 BezzBrainOS runs locally with Python 3.12+ and SQLite. Rich and prompt-toolkit are optional. No local LLM, HTTP server, Node.js or Docker is required by the Python core. OpenCode is required for cloud inference only; use the supported native CLI v2 distribution for your OS/CPU and configure your own eligible account. Install Git if cloning the public repository. Each machine needs its own Python environment and provider sign-in; never copy `.venv` or authentication stores between machines.
 
 ## Windows (PowerShell)
@@ -77,11 +79,11 @@ Replace the path with the installed native binary. On Windows use `$env:BEZZ_OPE
 
 ## Existing installations and data
 
-Back up local databases after exiting the application; update with `git pull --ff-only` or the matching patch, preserve `.git` and `data/`, and rerun tests. Do not rerun `--init` or `--migrate`. The legacy import is optional for former PersonalAIOS users only; use `--legacy-data PATH --migrate` for non-default legacy layouts. The current default data folder is `data/` in the checkout (ignored by Git); `--data PATH` selects a separate local folder. If moving to a second machine, copy a consistent SQLite snapshot through a private channel while all relevant processes are stopped; never use Git as the transport. Review imported cloud consent and history locally before use. No automatic synchronization.
+Back up local databases after exiting the application; use a matching release bundle in a separate directory or update your checkout to the intended version, preserve `.git` and `data/`, and rerun tests. Do not rerun `--init` or `--migrate`. The legacy import is optional for former PersonalAIOS users only; use `--legacy-data PATH --migrate` for non-default legacy layouts. The current default data folder is `data/` in the checkout (ignored by Git); `--data PATH` selects a separate local folder. If moving to a second machine, copy a consistent SQLite snapshot through a private channel while all relevant processes are stopped; never use Git as the transport. Review imported cloud consent and history locally before use. No automatic synchronization.
 
 ## Validation status
 
-The core/terminal have real Windows acceptance through v0.16.0 (reported by the maintainer). v0.16.1 adds POSIX launchers, native discovery and a GitHub Actions matrix for Python 3.12/3.13 on Windows, macOS and Linux. Linux local tests and launcher smoke tests were run for this patch. macOS, the new Windows patch, CI jobs, and actual provider streaming/export on macOS/Linux still require validation. Synthetic tests do not exercise GPT or prove provider access. On an incompatible terminal, `./bezz --plain` (or `bezz.cmd --plain`) remains available.
+See the [1.0.0 release notes](releases/v1.0.0.md) for verification scope and pending platforms. Use `./bezz --plain` or `bezz.cmd --plain` on terminals without rich output.
 
 ## v0.16.2 repository layout and Windows icon
 
