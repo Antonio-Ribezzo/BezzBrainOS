@@ -63,6 +63,7 @@ The optional local extension connects to the same core using stdio, with shared 
 ## Documentation
 
 - [Installation on Windows, macOS and Linux](docs/INSTALLATION.md)
+- [Bezz da terminale: una giornata tra lavoro e studio (italiano)](docs/TERMINALE.md)
 - [Repository layout](docs/PROJECT-STRUCTURE.md)
 - [Application artwork](assets/brand/README.md)
 - [Architecture and design boundaries](docs/ARCHITECTURE.md)
